@@ -8,7 +8,7 @@ text label, such as the Pawn scale name).
 | `source` | Meaning | Import path |
 |---|---|---|
 | `imported-pawn` | A Pawn v1 scale string | Pawn string import |
-| `wowsims-pawn-ep` | A WoWSims "Pawn EP" export, recognised by its scale name `"<Spec> WoWSims Weights"` | Pawn string import, with a warning about stats WoWSims drops |
+| `wowsims-pawn-ep` | A WoWSims "Pawn EP" export, recognised by its scale name `"<Spec> WoWSims Weights"` | Pawn string import. The warning about stats WoWSims drops was removed in #97: WoWSims Forever's exporter carries hit, crit, haste and school damage (only Hp5 among scored tokens is left out, [FORMATS.md](../FORMATS.md)) |
 | `manual` | Edited in Glass Gear | Profile editor |
 | `default` | Glass Gear's own simple per-spec defaults (`Data/Defaults.lua`, GG-120). Read-only data, never stored or synced; any import for the spec replaces it; never trusted by protection | None: used when a spec has no profile. Pawn's built-in numbers are CC BY-NC-ND and are never shipped ([research/default-weights.md](../research/default-weights.md)) |
 | `sim-result` | Results of an external simulation | Future (GG-502), through AltStable Companion (ASC-001) |

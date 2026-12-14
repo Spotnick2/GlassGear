@@ -238,11 +238,12 @@ The exporter is WoWSims Forever's (`wowsims/forever`,
 
 - **Recognised by** the scale name `"<Spec> WoWSims Weights"`. It is imported through the Pawn
   parser and labelled `wowsims-pawn-ep`, with no warning of its own.
-- **It carries every stat it weighs:** hit, crit, haste, expertise, the defences, school damage,
-  healing and feral AP included. Hit, crit, haste, expertise, dodge, parry and block are per 1 %
-  (see "Percent stats").
-- **What it leaves out:** zero weights, and the stats Pawn has no name for (school hit, weapon
-  skill, Health, Mana, bonus armor, Hp5). An absent stat is "not weighted", as in any Pawn string.
+- **It carries** hit, crit, haste, expertise, the defences, school damage, healing and feral AP.
+  Hit, crit, haste, expertise, dodge, parry and block are per 1 % (see "Percent stats").
+- **What it leaves out:** zero weights, and stats it gives no Pawn name: school hit, weapon skill,
+  Health, Mana, bonus armor, and **Hp5**. Hp5 is a Pawn token Glass Gear scores, but the
+  exporter skips it, so a nonzero Hp5 weight in the sim doesn't come through. Set it by hand in
+  `/gg profiles` if it matters. Any other absent stat is "not weighted", as in any Pawn string.
 - Until #97, Glass Gear went by the TBC sim's exporter, which dropped hit, crit, haste, school
   damage and healing: it warned `WOWSIMS_DROPPED_STATS` and stored those tokens as `missing`. A
   profile imported then keeps its `missing` list until it's re-imported or those weights are set.

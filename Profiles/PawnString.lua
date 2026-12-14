@@ -86,8 +86,9 @@ function PawnString.Parse(text, opts)
         local c = CLASS[(p.class:upper():gsub("%s+", ""))]
         if c ~= opts.class then p.warnings[#p.warnings + 1] = "CLASS_MISMATCH" end
     end
-    -- WoWSims Forever's Pawn EP export carries every stat it weighs and
-    -- leaves out only zeros (#97): a plain Pawn string, labelled by source.
+    -- WoWSims Forever's Pawn EP export carries hit, crit, haste and school
+    -- damage; it leaves out zeros and stats it gives no Pawn name (Hp5 among
+    -- ours, FORMATS.md). A plain Pawn string, labelled by source (#97).
     if name:find("WoWSims Weights", 1, true) then p.source = "wowsims-pawn-ep" end
     table.sort(p.warnings)
     return p
