@@ -29,9 +29,17 @@ eq(again.ignored.Spirit, true, "export/import keeps X")
 local w = assert(P.Parse('( Pawn: v1: "Frost WoWSims Weights": Class=Mage,Intellect=1.234,Mana=7,Stamina=0.010, )', { class = "MAGE" }))
 eq(w.source, "wowsims-pawn-ep", "WoWSims Pawn EP recognised by its scale name")
 check(H.has(w.warnings, "UNSUPPORTED_TOKEN:Mana"), "Mana is not a Pawn stat: UNSUPPORTED_TOKEN")
-check(H.has(w.warnings, "WOWSIMS_DROPPED_STATS"), "WoWSims EP: dropped-stats warning")
+eq(#w.warnings, 1, "WoWSims EP: no dropped-stats warning, only Mana's (#97)")
 eq(w.ignoredTokens.Mana, "7", "unknown pair kept")
-check(H.has(w.missing, "HitRating") and H.has(w.missing, "Healing"), "dropped stats recorded as missing, not zero")
+eq(#w.missing, 0, "WoWSims Forever leaves out only zero weights: nothing recorded as missing (#97)")
+-- WoWSims Forever's real Shadow export (2026-12-14): every weighed stat comes in.
+local sh = assert(P.Parse('( Pawn: v1: "DPS WoWSims Weights": Class=Priest,Intellect=1.238,SpellDamage=1.000,'
+    .. 'ShadowSpellDamage=1.000,SpellPenetration=2.265,Spirit=0.968,HitRating=15.977,CritRating=6.419,'
+    .. 'HasteRating=-12.141,Mp5=2.164 )', { class = "PRIEST" }))
+eq(sh.source, "wowsims-pawn-ep", "WoWSims Forever export recognised")
+eq(#sh.warnings, 0, "...without a warning")
+eq(sh.weights.HitRating .. "/" .. sh.weights.CritRating .. "/" .. sh.weights.HasteRating, "15.977/6.419/-12.141",
+    "...hit, crit and haste weights kept (per 1 %)")
 eq(w.weights.Mana, nil, "unknown token is not a weight")
 check(P.Export(w):find("Mana=7", 1, true) ~= nil, "unknown pair round-trips on export")
 

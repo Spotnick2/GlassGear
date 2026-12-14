@@ -67,7 +67,7 @@ GlassGearChar = {
   updatedAt = 1793500000, weights = { Intellect = 0.42, SpellDamage = 1.0, CritRating = 0.68 },
   ignored = { Spirit = true },          -- Pawn "X"
   ignoredTokens = { Mana = "7" },       -- unknown Pawn pairs, kept so they round-trip on export
-  missing = { "HitRating", ... },       -- WoWSims-dropped stats: missing, not zero (WEIGHT_MISSING)
+  missing = { "HitRating", ... },       -- missing, not zero (WEIGHT_MISSING); only profiles imported from WoWSims before #97
   armor = { 1, 4 } | nil,               -- the profile's own allowed armor types (nil = spec default)
   activeAt = 1793500100 | nil }         -- when it was last chosen as the spec's profile (GG-105)
 ```

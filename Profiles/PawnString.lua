@@ -24,13 +24,6 @@ PawnString.MAX_ABS = 999.999
 
 local META = { Class = true, Spec = true }
 
--- Stats WoWSims' Pawn EP export never carries (FORMATS.md, WoWSims section):
--- missing, not zero.
-PawnString.WOWSIMS_DROPPED = { "HitRating", "CritRating", "HasteRating", "DefenseRating", "DodgeRating",
-    "ParryRating", "BlockRating", "BlockValue", "SpellDamage", "Healing", "FeralAp",
-    "FireSpellDamage", "ShadowSpellDamage", "NatureSpellDamage", "ArcaneSpellDamage",
-    "FrostSpellDamage", "HolySpellDamage" }
-
 -- Pawn class names and ids -> class tokens.
 local CLASS = { WARRIOR = "WARRIOR", PALADIN = "PALADIN", HUNTER = "HUNTER", ROGUE = "ROGUE",
     PRIEST = "PRIEST", SHAMAN = "SHAMAN", MAGE = "MAGE", WARLOCK = "WARLOCK", DRUID = "DRUID",
@@ -93,13 +86,10 @@ function PawnString.Parse(text, opts)
         local c = CLASS[(p.class:upper():gsub("%s+", ""))]
         if c ~= opts.class then p.warnings[#p.warnings + 1] = "CLASS_MISMATCH" end
     end
-    if name:find("WoWSims Weights", 1, true) then
-        p.source = "wowsims-pawn-ep"
-        p.warnings[#p.warnings + 1] = "WOWSIMS_DROPPED_STATS"
-        for _, t in ipairs(PawnString.WOWSIMS_DROPPED) do
-            if p.weights[t] == nil and not p.ignored[t] then p.missing[#p.missing + 1] = t end
-        end
-    end
+    -- WoWSims Forever's Pawn EP export carries hit, crit, haste and school
+    -- damage; it leaves out zeros and stats it gives no Pawn name (Hp5 among
+    -- ours, FORMATS.md). A plain Pawn string, labelled by source (#97).
+    if name:find("WoWSims Weights", 1, true) then p.source = "wowsims-pawn-ep" end
     table.sort(p.warnings)
     return p
 end

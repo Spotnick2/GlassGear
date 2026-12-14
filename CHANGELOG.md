@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- **Hit and crit items are no longer overrated.** Items report hit, crit, haste, expertise, dodge,
+  parry and block as rating points (14 for 1 % crit), while the weights from Pawn and WoWSims are
+  per 1 %, as the tooltip shows them. Glass Gear multiplied the two, so an item with 1 % crit scored
+  14 times its crit weight. It now converts the item to percent first, and those stats are labelled
+  "Hit %", "Crit %" and so on. Weights you imported from Pawn or WoWSims were already per 1 % and
+  need nothing. **If you typed weights by hand** for one of these stats, meaning per rating point,
+  multiply them to keep the same result: hit, haste and expertise × 10, crit × 14, dodge × 12,
+  parry × 15, block × 5.
+- **WoWSims Forever weights import in full.** Its "Pawn EP" export carries hit, crit, haste and
+  school damage, so the warning that they were left out is gone. If you imported WoWSims weights
+  before, import them again so those stats stop showing as missing. WoWSims doesn't export health
+  per 5 seconds: set it by hand in `/gg profiles` if your spec weighs it.
+
 ## v0.1.0-alpha3
 
 - **Alt upgrades work again after the 2026-11-20 server hotfix.** WoW Forever no longer tells

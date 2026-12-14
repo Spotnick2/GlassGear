@@ -10,7 +10,7 @@ defined in [adr/0005](adr/0005-weight-sources.md), the score itself in
 | Format | What it is | Glass Gear | Source label | Backlog |
 |---|---|---|---|---|
 | Pawn scale string v1 | A stat-weight scale | **Import and export** | `imported-pawn` | GG-003 (parser), GG-105 (UI) |
-| WoWSims "Pawn EP" export | A Pawn v1 string of EP weights | **Import**, as a Pawn string, with a warning | `wowsims-pawn-ep` | GG-003, GG-105 |
+| WoWSims "Pawn EP" export | A Pawn v1 string of EP weights | **Import**, as a Pawn string | `wowsims-pawn-ep` | GG-003, GG-105 |
 | WoWSims character JSON / WowSimsExporter addon JSON | A character (gear, talents, professions) | **Unsupported as weights**: it needs a simulation | — | — |
 | SimulationCraft addon profile (`/simc`) | A character (gear, talents, `legacy_talents=`) | **Unsupported as weights**: it needs an external simc run | — | GG-502 / ASC-001 (future) |
 | simc scale factors, or simc's Pawn output | Weights computed by a simulation | **Future** import | `sim-result` | GG-502 |
@@ -87,7 +87,7 @@ Each import returns one of these codes:
 - `VALUE_OUT_OF_RANGE`;
 - `TOO_MANY_TOKENS` (more than 40, the codec limit).
 
-Warnings: `CLASS_MISMATCH`, `UNSUPPORTED_TOKEN`, and `WOWSIMS_DROPPED_STATS` (below).
+Warnings: `CLASS_MISMATCH` and `UNSUPPORTED_TOKEN`.
 
 ## Stat tokens and client stat keys
 
@@ -121,7 +121,7 @@ On **1.60.1.70938** GlassGearProbe (GG-103) read one sample item per client stat
 - Bonus armor has no key: `RESISTANCE0_NAME` is the total (3844: 358 = the tooltip's 238 + 120,
   both lines white).
 - Hit, crit, haste, expertise, defense, dodge, parry and block come back as **ratings**
-  (`ITEM_MOD_CRIT_RATING_SHORT=14` on 3854).
+  (`ITEM_MOD_CRIT_RATING_SHORT=14` on 3854). See "Percent stats" below for how they're scored.
 - A suffix link and its trimmed string read the same; the bare item lacks the suffix. Enchants are
   not in `GetItemStats` (two enchanted items read the same stripped).
 
@@ -130,8 +130,31 @@ demons and undead, weapon and profession skills (`ITEM_MOD_DAGGERS_SHORT`,
 `ITEM_MOD_HERBALISM_SHORT`, `ITEM_MOD_FISHING_SHORT`), `ITEM_MOD_SPELL_RESISTANCE_ALL_SCHOOLS_SHORT`
 and `ITEM_MOD_PHYSICAL_DAMAGE_DONE_SHORT`.
 
-`Data/Stats.lua` implements this table. A test fails if the table and this doc disagree on a
-token's status.
+### Percent stats (#97)
+
+On Forever the tooltip shows hit, crit, haste, expertise, dodge, parry and block as a percent
+("Improves your chance to get a critical strike by 1.0%"). A Pawn weight is per unit of what the
+tooltip shows, and WoWSims Forever's Pawn EP export writes these weights per 1 % on purpose. So
+Glass Gear divides each rating `GetItemStats` returns by its rating per 1 %
+(`Stats.RATING_PER_PERCENT`), and the item's token is in percent. The labels say so ("Crit %").
+
+Measured by matching the P4 reads (70938) to each item's tooltip. The rate is the same on items
+from item level 29 to 70:
+
+| Token | Rating per 1 % | Items (rating = tooltip) |
+|---|---|---|
+| HitRating | 10 | 4383 (3 = 0.3 %) |
+| CritRating | 14 | 12639 and 3854 (14 = 1.0 %), 17142 (210 = 15.0 %) |
+| HasteRating | 10 | 17142 (150 = 15.0 %) |
+| ExpertiseRating | 10 | 2907 (6 = "Dodged or Parried by 0.6%") |
+| DodgeRating | 12 | 7920 (12 = 1.0 %) |
+| ParryRating | 15 | 12639 (15 = 1.0 %) |
+| BlockRating | 5 | 4975 (5 = 1.0 %) |
+
+Defense isn't converted: the tooltip shows its raw number (7946: 4 = "Increased Defense +4").
+
+`Data/Stats.lua` implements these tables. A test fails if the token table and this doc disagree on
+a token's status.
 
 Status meanings:
 - **supported**: it enters the score.
@@ -210,16 +233,20 @@ There are no sockets or gems on Forever (`PORTING-TBC-TO-FOREVER.md:2064`).
 
 ## WoWSims "Pawn EP" export
 
-- **Recognised by** the scale name `"<Spec> WoWSims Weights"`
-  (`exporters/individual_pawn_ep_exporter.tsx:35`). It is imported through the Pawn parser and
-  labelled `wowsims-pawn-ep`.
-- **Always warns `WOWSIMS_DROPPED_STATS`:** "WoWSims leaves out stats it can't name for Pawn:
-  hit, crit, haste, defence, block, school damage, healing and feral AP (`:68-91`). Those weights
-  are missing, not zero." These rows show as **no weight** in the profile view. They are not
-  scored as 0 against an item that has them; the item gets `limitations: WEIGHT_MISSING`.
-- **Never scored:** `Mana`, `Health` and `Armor2` (`:60-67`). They are kept as unsupported tokens.
-- **Caveat:** the local WoWSims checkout is the TBC (level 70) sim (`mechanics.ts:1`). Its weights
-  are TBC weights. The profile view shows the origin text, so this is visible to the player.
+The exporter is WoWSims Forever's (`wowsims/forever`,
+`ui/features/import-export/exporters/pawn_ep.ts`, read 2026-12-14).
+
+- **Recognised by** the scale name `"<Spec> WoWSims Weights"`. It is imported through the Pawn
+  parser and labelled `wowsims-pawn-ep`, with no warning of its own.
+- **It carries** hit, crit, haste, expertise, the defences, school damage, healing and feral AP.
+  Hit, crit, haste, expertise, dodge, parry and block are per 1 % (see "Percent stats").
+- **What it leaves out:** zero weights, and stats it gives no Pawn name: school hit, weapon skill,
+  Health, Mana, bonus armor, and **Hp5**. Hp5 is a Pawn token Glass Gear scores, but the
+  exporter skips it, so a nonzero Hp5 weight in the sim doesn't come through. Set it by hand in
+  `/gg profiles` if it matters. Any other absent stat is "not weighted", as in any Pawn string.
+- Until #97, Glass Gear went by the TBC sim's exporter, which dropped hit, crit, haste, school
+  damage and healing: it warned `WOWSIMS_DROPPED_STATS` and stored those tokens as `missing`. A
+  profile imported then keeps its `missing` list until it's re-imported or those weights are set.
 
 ## WoWSims character JSON / WowSimsExporter
 
