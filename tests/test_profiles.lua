@@ -92,7 +92,9 @@ eq(select(2, P.SetWeight(store, a.id, e0.version, "SpellDamage", "0", now)), "NO
 eq(select(2, P.SetWeight(store, a.id, e0.version, "Mana", "1", now)), "UNKNOWN_STAT", "an unknown stat is refused")
 
 local s = assert(P.ImportNew(store, guid, "PRIEST.HOLY", SIMS, now, "PRIEST"))
-check(H.has(s.data.missing, "HitRating"), "a WoWSims import lists HitRating as missing")
+eq(#(s.data.missing or {}), 0, "a WoWSims import lists nothing as missing (#97)")
+-- A profile imported before #97 still carries its missing list.
+s.data.missing = { "HitRating" }
 s = assert(P.SetWeight(store, s.id, s.version, "HitRating", "0.3", now))
 check(not H.has(s.data.missing or {}, "HitRating"), "setting a missing stat removes it from the missing list")
 
@@ -163,7 +165,6 @@ for _, c in ipairs(codes) do
 end
 eq(V.ErrorText("BAD_PAIR:3"), "Can't read entry 3: expected Stat=number", "the entry number is named")
 check(V.WarningText("UNSUPPORTED_TOKEN:Mana"):find("Mana", 1, true) ~= nil, "a kept token is named")
-check(V.WarningText("WOWSIMS_DROPPED_STATS"):find("missing, not as zero", 1, true) ~= nil, "WoWSims gaps explained")
 eq(V.Freshness(now - 7200, now), "Updated 2 hours ago", "freshness in hours")
 eq(V.Freshness(now - 86400, now), "Updated 1 day ago", "...in days, singular")
 eq(V.Freshness(now - 5, now), "Updated just now", "...just now")
@@ -172,11 +173,16 @@ for _, t in ipairs(GG.Data.Stats.ORDER) do
     local l = V.StatLabel(t)
     check(type(l) == "string" and l ~= "" and not l:match("^Is%u"), "a label for " .. t .. ": " .. tostring(l))
 end
-eq(V.StatLabel("HitRating"), "Hit Rating", "camel case split")
+eq(V.StatLabel("SpellPenetration"), "Spell Penetration", "a label")
+-- The percent stats say so: items and weights are per 1 % (#97).
+for _, t in ipairs({ "HitRating", "CritRating", "HasteRating", "ExpertiseRating", "DodgeRating", "ParryRating", "BlockRating" }) do
+    check(V.StatLabel(t):find(" %", 1, true) ~= nil, t .. " is labelled per percent: " .. V.StatLabel(t))
+end
+eq(V.StatLabel("DefenseRating"), "Defense Rating", "defense shows its raw number, no percent")
 local pv = V.Preview(SIMS, "PRIEST")
 eq(pv.ok, true, "preview: a WoWSims string is valid")
 check(pv.lines[1].text:find("WoWSims Pawn EP export", 1, true) ~= nil, "...named as such")
-eq(pv.lines[2].level, "warn", "...with its warning")
+eq(#pv.lines, 1, "...with no warning: WoWSims Forever's export carries every stat it weighs (#97)")
 eq(V.Preview("( Pawn: v1: \"x\": Class=Priest )").lines[1].text, "No weight values found", "preview: the error")
 eq(V.Preview("   ").ok, false, "preview: nothing pasted yet")
 

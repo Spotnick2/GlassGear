@@ -56,7 +56,6 @@ end
 local WARNINGS = {
     UNSUPPORTED_TOKEN = L["Not scored by Glass Gear, kept for export: %s"],
     CLASS_MISMATCH = L["This string is for another class"],
-    WOWSIMS_DROPPED_STATS = L["WoWSims' Pawn EP export leaves out hit, crit, haste and others: they count as missing, not as zero"],
 }
 
 function View.WarningText(code)
@@ -102,11 +101,14 @@ end
 local LABELS = {
     Strength = L["Strength"], Agility = L["Agility"], Stamina = L["Stamina"], Intellect = L["Intellect"],
     Spirit = L["Spirit"], Armor = L["Armor"],
-    HitRating = L["Hit Rating"], CritRating = L["Crit Rating"], HasteRating = L["Haste Rating"],
-    ExpertiseRating = L["Expertise Rating"], SpellPenetration = L["Spell Penetration"],
+    -- The percent stats: items and weights are both per 1 %, as the tooltip
+    -- shows them (Data/Stats.lua RATING_PER_PERCENT, #97). Keys are format
+    -- strings, so the literal % is %% and :format() writes it.
+    HitRating = L["Hit %%"]:format(), CritRating = L["Crit %%"]:format(), HasteRating = L["Haste %%"]:format(),
+    ExpertiseRating = L["Expertise %%"]:format(), SpellPenetration = L["Spell Penetration"],
     Ap = L["Attack Power"], Rap = L["Ranged Attack Power"], FeralAp = L["Feral Attack Power"],
-    DefenseRating = L["Defense Rating"], DodgeRating = L["Dodge Rating"], ParryRating = L["Parry Rating"],
-    BlockRating = L["Block Rating"], BlockValue = L["Block Value"],
+    DefenseRating = L["Defense Rating"], DodgeRating = L["Dodge %%"]:format(), ParryRating = L["Parry %%"]:format(),
+    BlockRating = L["Block %%"]:format(), BlockValue = L["Block Value"],
     Mp5 = L["Mana per 5 sec"], Hp5 = L["Health per 5 sec"], Dps = L["Weapon DPS"], Speed = L["Weapon Speed"],
     SpellDamage = L["Spell Damage"], Healing = L["Healing"], SpeedBaseline = L["Weapon Speed Baseline"],
     FireResist = L["Fire Resist"], NatureResist = L["Nature Resist"], FrostResist = L["Frost Resist"],

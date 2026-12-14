@@ -101,6 +101,19 @@ Stats.SAME_AS = {
     ITEM_MOD_ARCANE_RESISTANCE_SHORT = "RESISTANCE6_NAME",
 }
 
+-- Rating points per 1 % (#97). GetItemStats returns these stats as rating,
+-- while the tooltip, and so a Pawn or WoWSims weight, is per 1 %: tokens are
+-- kept in the tooltip's percent. Measured against the tooltips of the P4
+-- items (70938), the same from item level 29 to 70: hit 4383 (3 = 0.3 %),
+-- crit 12639/3854 (14 = 1 %) and 17142 (210 = 15 %), haste 17142
+-- (150 = 15 %), expertise 2907 (6 = 0.6 %), dodge 7920 (12 = 1 %), parry
+-- 12639 (15 = 1 %), block 4975 (5 = 1 %). Defense shows its raw number
+-- (7946: 4 = "Defense +4"), so it has no entry.
+Stats.RATING_PER_PERCENT = {
+    HitRating = 10, CritRating = 14, HasteRating = 10, ExpertiseRating = 10,
+    DodgeRating = 12, ParryRating = 15, BlockRating = 5,
+}
+
 -- Armor subclass (Enum.ItemArmorSubclass) -> type token; 7-11 are the class relics.
 Stats.ARMOR_TOKEN = { [1] = "IsCloth", [2] = "IsLeather", [3] = "IsMail", [4] = "IsPlate", [6] = "IsShield",
     [7] = "IsRelic", [8] = "IsRelic", [9] = "IsRelic", [10] = "IsRelic", [11] = "IsRelic" }
@@ -135,6 +148,9 @@ function Stats.FromItemStats(raw, facts)
         elseif type(value) == "number" and value ~= 0 then
             unsupported[#unsupported + 1] = key
         end
+    end
+    for t, per in pairs(Stats.RATING_PER_PERCENT) do
+        if out[t] then out[t] = out[t] / per end
     end
     if facts then
         local typeToken

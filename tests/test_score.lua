@@ -74,4 +74,24 @@ t = Stats.FromItemStats({ ITEM_MOD_SPELL_POWER_SHORT = 2 })
 eq(t.SpellDamage, 2, "spell power -> SpellDamage")
 eq(t.Healing, 2, "...and Healing")
 
+-- #97: GetItemStats returns the percent stats as rating; tokens are the
+-- tooltip's percent, which is what Pawn and WoWSims weigh. The P4 reads (70938)
+-- against their tooltips.
+local function near(a, b, msg) check(math.abs((a or 0) - b) < 1e-9, msg .. " (" .. tostring(a) .. ")") end
+t = Stats.FromItemStats({ ITEM_MOD_CRIT_RATING_SHORT = 14, ITEM_MOD_PARRY_RATING_SHORT = 15, ITEM_MOD_STAMINA_SHORT = 18 })
+near(t.CritRating, 1, "12639 Stronghold Gauntlets: crit rating 14 = 1 %")
+near(t.ParryRating, 1, "...parry rating 15 = 1 %")
+eq(t.Stamina, 18, "...stamina unchanged")
+near(Stats.FromItemStats({ ITEM_MOD_HIT_RATING_SHORT = 3 }).HitRating, 0.3, "4383 Moonsight Rifle: hit 3 = 0.3 %")
+t = Stats.FromItemStats({ ITEM_MOD_CRIT_RATING_SHORT = 210, ITEM_MOD_HASTE_RATING_SHORT = 150 })
+near(t.CritRating, 15, "17142 Shard of the Defiler: crit 210 = 15 %")
+near(t.HasteRating, 15, "...haste 150 = 15 %")
+near(Stats.FromItemStats({ ITEM_MOD_EXPERTISE_RATING_SHORT = 6 }).ExpertiseRating, 0.6, "2907: expertise 6 = 0.6 %")
+near(Stats.FromItemStats({ ITEM_MOD_DODGE_RATING_SHORT = 12 }).DodgeRating, 1, "7920: dodge 12 = 1 %")
+near(Stats.FromItemStats({ ITEM_MOD_BLOCK_RATING_SHORT = 5 }).BlockRating, 1, "4975: block 5 = 1 %")
+eq(Stats.FromItemStats({ ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 4 }).DefenseRating, 4, "7946: defense shows its raw +4")
+-- A per-1 % weight scores a 1 % crit item once, not 14 times (the WoWSims Shadow weights).
+local crit = Score.Compute(Stats.FromItemStats({ ITEM_MOD_CRIT_RATING_SHORT = 14 }), { weights = { CritRating = 6.419 } })
+near(crit.score, 6.419, "1 % crit at 6.419 per 1 % scores 6.419")
+
 done("test_score")
