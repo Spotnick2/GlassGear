@@ -85,7 +85,7 @@ Spec keys are `CLASS.TREE` in English: `WARRIOR.ARMS`, `MAGE.FROST`, `DRUID.FERA
   15 sec" counts as its average over the cooldown (175 × 15/90 ≈ 29), which the tooltip says. Spell
   hit and crit (Eye of the Beast) count for caster weights only. Procs,
   other effects and set bonuses aren't scored; the tooltip says when an item has one ("Has an effect
-  that isn't scored", "Completes a 2-piece set bonus").
+  that isn't scored", "Completes a 2-piece set bonus"), and for which specs when it isn't all of them.
 - **Enchants are left out** of both sides of a comparison: items are compared as base items.
 - **Good weights matter more than anything else.** Weights depend on your gear and talents; import
   ones made for your character when you can.

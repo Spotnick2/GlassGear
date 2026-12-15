@@ -131,52 +131,82 @@ local function statGap(l, side)
     if l:match("^" .. p .. "UNSUPPORTED_STAT:") then return L["an unrecognised stat"] end
 end
 
-local function joined(set)
-    local list = {}
-    for k in pairs(set) do list[#list + 1] = k end
-    table.sort(list)
-    return table.concat(list, ", ")
-end
-
 -- Notes shared by the rows, deduplicated, in a fixed order. Anything the
 -- score leaves out - on the item or on the gear it replaces - is named, since
--- it can reverse the comparison.
+-- it can reverse the comparison. A note that isn't about every row names its
+-- rows ("... (Discipline, Holy)", #101). Rows without a verdict (no weights,
+-- still loading) raise none, so they don't count as left out; the current
+-- spec always does, or a note could be read as its own.
 local function notes(rows, setWarnings)
-    local gained, lost, setUnscored, effect, baseEffect = {}, {}, false, false, false
-    local estimated, baseEstimated = false, false
-    local gaps, baseGaps = {}, {}
-    for _, row in ipairs(rows) do
+    local gained, lost, gaps, baseGaps = {}, {}, {}, {}
+    local flags, raised = {}, {}       -- [limitation] / [row index] = who raised it
+    local function mark(set, key, i)
+        set[key] = set[key] or {}
+        set[key][i], raised[i] = true, true
+    end
+    for i, row in ipairs(rows) do
         for _, l in ipairs(row.limitations) do
             local g = l:match("^SET_BONUS_GAINED:[^:]+:(%d+)$")
             local x = l:match("^SET_BONUS_LOST:[^:]+:(%d+)$")
-            if g and setWarnings then gained[g] = true end
-            if x and setWarnings then lost[x] = true end
-            if l == "SET_BONUS_NOT_SCORED" then setUnscored = true end
-            if l == "EFFECT_NOT_SCORED" then effect = true end
-            if l == "BASELINE_EFFECT_NOT_SCORED" then baseEffect = true end
-            if l == "EFFECT_ESTIMATED" then estimated = true end
-            if l == "BASELINE_EFFECT_ESTIMATED" then baseEstimated = true end
+            if g and setWarnings then mark(gained, tonumber(g), i) end
+            if x and setWarnings then mark(lost, tonumber(x), i) end
+            if l == "SET_BONUS_NOT_SCORED" or l == "EFFECT_NOT_SCORED" or l == "BASELINE_EFFECT_NOT_SCORED"
+                or l == "EFFECT_ESTIMATED" or l == "BASELINE_EFFECT_ESTIMATED" then mark(flags, l, i) end
             local gap, baseGap = statGap(l, "item"), statGap(l, "baseline")
-            if gap then gaps[gap] = true end
-            if baseGap then baseGaps[baseGap] = true end
+            if gap then mark(gaps, gap, i) end
+            if baseGap then mark(baseGaps, baseGap, i) end
         end
     end
-    local out = {}
-    local function sorted(t)
+    -- The rows a note is about, or nil when it's about all of them.
+    local function names(who)
+        local list, all = {}, true
+        for i, row in ipairs(rows) do
+            if who[i] then list[#list + 1] = rowName(row)
+            elseif raised[i] or row.emphasis or row.status == "upgrade" or row.status == "no_upgrade" then all = false end
+        end
+        return not all and table.concat(list, ", ") or nil
+    end
+    local function named(text, who)
+        local n = names(who)
+        return n and L["%s (%s)"]:format(text, n) or text
+    end
+    local function sorted(set)
         local ks = {}
-        for k in pairs(t) do ks[#ks + 1] = tonumber(k) end
+        for k in pairs(set) do ks[#ks + 1] = k end
         table.sort(ks)
         return ks
     end
-    for _, n in ipairs(sorted(gained)) do out[#out + 1] = L["Completes a %d-piece set bonus (not scored)"]:format(n) end
-    for _, n in ipairs(sorted(lost)) do out[#out + 1] = L["Breaks a %d-piece set bonus (not scored)"]:format(n) end
-    if setUnscored and #out == 0 then out[#out + 1] = L["Set item: bonus not scored"] end
-    if estimated then out[#out + 1] = L["Use effect counted as its average over the cooldown"] end
-    if baseEstimated then out[#out + 1] = L["The replaced item's use effect is counted as its average"] end
-    if effect then out[#out + 1] = L["Has an effect that isn't scored"] end
-    if baseEffect then out[#out + 1] = L["The replaced item has an effect that isn't scored"] end
-    if next(gaps) then out[#out + 1] = L["Not scored: %s"]:format(joined(gaps)) end
-    if next(baseGaps) then out[#out + 1] = L["Not scored on the replaced item: %s"]:format(joined(baseGaps)) end
+    local out = {}
+    local function flag(l, text) if flags[l] then out[#out + 1] = named(text, flags[l]) end end
+    -- Stats: the rows once at the end when they're the same for each, else per stat.
+    local function stats(format, set)
+        local list, same, first = sorted(set), true, nil
+        if #list == 0 then return end
+        for i, k in ipairs(list) do
+            local n = names(set[k]) or ""
+            if i == 1 then first = n elseif n ~= first then same = false end
+        end
+        if same then
+            out[#out + 1] = named(format:format(table.concat(list, ", ")), set[list[1]])
+        else
+            local each = {}
+            for _, k in ipairs(list) do each[#each + 1] = named(k, set[k]) end
+            out[#out + 1] = format:format(table.concat(each, ", "))
+        end
+    end
+    for _, n in ipairs(sorted(gained)) do
+        out[#out + 1] = named(L["Completes a %d-piece set bonus (not scored)"]:format(n), gained[n])
+    end
+    for _, n in ipairs(sorted(lost)) do
+        out[#out + 1] = named(L["Breaks a %d-piece set bonus (not scored)"]:format(n), lost[n])
+    end
+    if #out == 0 then flag("SET_BONUS_NOT_SCORED", L["Set item: bonus not scored"]) end
+    flag("EFFECT_ESTIMATED", L["Use effect counted as its average over the cooldown"])
+    flag("BASELINE_EFFECT_ESTIMATED", L["The replaced item's use effect is counted as its average"])
+    flag("EFFECT_NOT_SCORED", L["Has an effect that isn't scored"])
+    flag("BASELINE_EFFECT_NOT_SCORED", L["The replaced item has an effect that isn't scored"])
+    stats(L["Not scored: %s"], gaps)
+    stats(L["Not scored on the replaced item: %s"], baseGaps)
     return out
 end
 

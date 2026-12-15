@@ -22,6 +22,9 @@
   or that only loses to another item's estimate.
 - **Eye of the Beast counts for casters.** The game doesn't report its spell crit and spell hit as
   stats, so it scored 0 and any other trinket showed as an upgrade over it.
+- **Tooltip notes say which spec they're about.** "The replaced item has an effect that isn't
+  scored" could concern only Holy and look like it was about your current spec. A note that doesn't
+  apply to every spec shown now names the ones it does: "... (Discipline, Holy)".
 
 ## v0.1.0-alpha3
 

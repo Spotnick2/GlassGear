@@ -128,7 +128,7 @@ local foldedText = {}
 for _, l in ipairs(folded) do foldedText[#foldedText + 1] = l.left .. (l.right and (" | " .. l.right) or "") end
 foldedText = table.concat(foldedText, "\n")
 check(foldedText:find("+ 2 other specs (hold Ctrl) | Holy +20.0%", 1, true) ~= nil, "folded: Holy's upgrade is named: " .. foldedText)
-check(foldedText:find("Breaks a 2-piece set bonus (not scored)", 1, true) ~= nil, "...with its lost set bonus")
+check(foldedText:find("Breaks a 2-piece set bonus (not scored) (Holy)", 1, true) ~= nil, "...with its lost set bonus, named (#101)")
 check(foldedText:find("Gear recorded over 14 days ago: Holy", 1, true) ~= nil, "...and its stale gear")
 check(foldedText:find("other specs vs current gear", 1, true) == nil,
     "a spec still folded (Discipline, not named) adds no warning of its own")
@@ -285,5 +285,55 @@ GG.API.Evaluate = saved
 -- Registering again is a no-op.
 eq(GG.Tooltip.Initialize(), true, "Initialize again: still on")
 eq(#WoW.postCalls[0], 1, "...without a second post-call")
+
+------------------------------------------------------------
+-- #101: a note that isn't about every row names its rows.
+------------------------------------------------------------
+do
+    local TV = GG.TooltipView
+    local function nrow(spec, lims, extra)
+        local r = { kind = "spec", spec = spec, status = "no_upgrade", limitations = lims or {}, reasons = {} }
+        for k, v in pairs(extra or {}) do r[k] = v end
+        return r
+    end
+    local D, Ho, S = "PRIEST.DISCIPLINE", "PRIEST.HOLY", "PRIEST.SHADOW"
+    local cur = { emphasis = true }
+    local function text(...) return table.concat(TV.Notes({ ... }, true), " | ") end
+    local BASE, MINE = "BASELINE_EFFECT_NOT_SCORED", "EFFECT_NOT_SCORED"
+
+    eq(text(nrow(S, { MINE }, cur), nrow(D, { MINE, BASE }), nrow(Ho, { MINE, BASE })),
+        "Has an effect that isn't scored | The replaced item has an effect that isn't scored (Discipline, Holy)",
+        "about every row: no name; about two of three: both named")
+    eq(text(nrow(S, { BASE }, cur), nrow(D), nrow(Ho)), "The replaced item has an effect that isn't scored (Shadow)",
+        "only the current spec: named")
+    eq(text(nrow(S, { BASE }, cur)), "The replaced item has an effect that isn't scored", "a single row: no name")
+    eq(text(nrow(S, { MINE }, cur), nrow(D, {}, { status = "unknown" })), "Has an effect that isn't scored",
+        "a spec without a verdict (no weights) isn't left out: no name")
+    eq(text(nrow(S, {}, { emphasis = true, status = "unknown" }), nrow(Ho, { MINE })),
+        "Has an effect that isn't scored (Holy)", "...but the current spec always counts")
+    eq(text(nrow(S, { MINE }, cur), nrow(D, { BASE }, { status = "unknown" })),
+        "Has an effect that isn't scored (Shadow) | The replaced item has an effect that isn't scored (Discipline)",
+        "...and so does a row that raised another note")
+    eq(text(nrow(S, {}, cur), nrow("MAGE.FROST", { "EFFECT_ESTIMATED" }, { kind = "alt", status = "upgrade",
+        character = { name = "Wanda Frostwick" } })),
+        "Use effect counted as its average over the cooldown (Wanda \194\183 Frost)", "an alt: its name and spec")
+    eq(text(nrow(S, { "SET_BONUS_LOST:1:2" }, cur), nrow(Ho, { "SET_BONUS_LOST:2:4", "SET_BONUS_GAINED:3:2" })),
+        "Completes a 2-piece set bonus (not scored) (Holy) | Breaks a 2-piece set bonus (not scored) (Shadow)"
+        .. " | Breaks a 4-piece set bonus (not scored) (Holy)", "set bonuses: each names its own")
+    eq(text(nrow(S, { "BASELINE_EFFECT_ESTIMATED", "SET_BONUS_NOT_SCORED" }, cur), nrow(Ho)),
+        "Set item: bonus not scored (Shadow) | The replaced item's use effect is counted as its average (Shadow)",
+        "the other notes too")
+
+    eq(text(nrow(S, { "SET_BONUS_GAINED:1:2", "SET_BONUS_NOT_SCORED" }, cur)), "Completes a 2-piece set bonus (not scored)",
+        "a named set bonus: the general set note isn't added")
+
+    -- Unscored stats: the rows once when they're the same, else per stat.
+    eq(text(nrow(S, {}, cur), nrow(Ho, { "TOKEN_NOT_SCORED:Alpha", "TOKEN_NOT_SCORED:Beta" })),
+        "Not scored: Alpha, Beta (Holy)", "two stats, one spec: named once")
+    eq(text(nrow(S, { "TOKEN_NOT_SCORED:Alpha" }, cur), nrow(Ho, { "TOKEN_NOT_SCORED:Alpha", "TOKEN_NOT_SCORED:Beta" })),
+        "Not scored: Alpha, Beta (Holy)", "one stat for both, one for Holy: only that one named")
+    eq(text(nrow(S, { "BASELINE_TOKEN_NOT_SCORED:Alpha" }, cur), nrow(Ho, { "BASELINE_TOKEN_NOT_SCORED:Beta" })),
+        "Not scored on the replaced item: Alpha (Shadow), Beta (Holy)", "a stat each: each named")
+end
 
 done("test_tooltip")
