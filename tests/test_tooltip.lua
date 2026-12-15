@@ -326,12 +326,17 @@ do
 
     eq(text(nrow(S, { "SET_BONUS_GAINED:1:2", "SET_BONUS_NOT_SCORED" }, cur)), "Completes a 2-piece set bonus (not scored)",
         "a named set bonus: the general set note isn't added")
+    eq(text(nrow(S, { "SET_BONUS_NOT_SCORED" }, cur), nrow(Ho, { "SET_BONUS_GAINED:1:2", "SET_BONUS_NOT_SCORED" })),
+        "Completes a 2-piece set bonus (not scored) (Holy) | Set item: bonus not scored (Shadow)",
+        "...but another spec keeps its own general note (Codex on #102)")
+    eq(text(nrow(S, { "SET_BONUS_LOST:1:2", "SET_BONUS_NOT_SCORED" }, cur)), "Breaks a 2-piece set bonus (not scored)",
+        "a broken set bonus: no general note either")
 
     -- Unscored stats: the rows once when they're the same, else per stat.
     eq(text(nrow(S, {}, cur), nrow(Ho, { "TOKEN_NOT_SCORED:Alpha", "TOKEN_NOT_SCORED:Beta" })),
         "Not scored: Alpha, Beta (Holy)", "two stats, one spec: named once")
     eq(text(nrow(S, { "TOKEN_NOT_SCORED:Alpha" }, cur), nrow(Ho, { "TOKEN_NOT_SCORED:Alpha", "TOKEN_NOT_SCORED:Beta" })),
-        "Not scored: Alpha, Beta (Holy)", "one stat for both, one for Holy: only that one named")
+        "Not scored: Alpha (all), Beta (Holy)", "one stat for both, one for Holy: each says whose (Codex on #102)")
     eq(text(nrow(S, { "BASELINE_TOKEN_NOT_SCORED:Alpha" }, cur), nrow(Ho, { "BASELINE_TOKEN_NOT_SCORED:Beta" })),
         "Not scored on the replaced item: Alpha (Shadow), Beta (Holy)", "a stat each: each named")
 end

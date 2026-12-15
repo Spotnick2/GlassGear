@@ -145,17 +145,20 @@ local function notes(rows, setWarnings)
         set[key][i], raised[i] = true, true
     end
     for i, row in ipairs(rows) do
+        local specific, general = false, false      -- this row's set notes: a named bonus, the general one
         for _, l in ipairs(row.limitations) do
             local g = l:match("^SET_BONUS_GAINED:[^:]+:(%d+)$")
             local x = l:match("^SET_BONUS_LOST:[^:]+:(%d+)$")
-            if g and setWarnings then mark(gained, tonumber(g), i) end
-            if x and setWarnings then mark(lost, tonumber(x), i) end
-            if l == "SET_BONUS_NOT_SCORED" or l == "EFFECT_NOT_SCORED" or l == "BASELINE_EFFECT_NOT_SCORED"
+            if g and setWarnings then mark(gained, tonumber(g), i); specific = true end
+            if x and setWarnings then mark(lost, tonumber(x), i); specific = true end
+            if l == "SET_BONUS_NOT_SCORED" then general = true end
+            if l == "EFFECT_NOT_SCORED" or l == "BASELINE_EFFECT_NOT_SCORED"
                 or l == "EFFECT_ESTIMATED" or l == "BASELINE_EFFECT_ESTIMATED" then mark(flags, l, i) end
             local gap, baseGap = statGap(l, "item"), statGap(l, "baseline")
             if gap then mark(gaps, gap, i) end
             if baseGap then mark(baseGaps, baseGap, i) end
         end
+        if general and not specific then mark(flags, "SET_BONUS_NOT_SCORED", i) end
     end
     -- The rows a note is about, or nil when it's about all of them.
     local function names(who)
@@ -178,7 +181,8 @@ local function notes(rows, setWarnings)
     end
     local out = {}
     local function flag(l, text) if flags[l] then out[#out + 1] = named(text, flags[l]) end end
-    -- Stats: the rows once at the end when they're the same for each, else per stat.
+    -- Stats: the rows once at the end when they're the same for each, else per
+    -- stat, "(all)" for one that is about every row: "Alpha (all), Beta (Holy)".
     local function stats(format, set)
         local list, same, first = sorted(set), true, nil
         if #list == 0 then return end
@@ -190,7 +194,7 @@ local function notes(rows, setWarnings)
             out[#out + 1] = named(format:format(table.concat(list, ", ")), set[list[1]])
         else
             local each = {}
-            for _, k in ipairs(list) do each[#each + 1] = named(k, set[k]) end
+            for _, k in ipairs(list) do each[#each + 1] = L["%s (%s)"]:format(k, names(set[k]) or L["all"]) end
             out[#out + 1] = format:format(table.concat(each, ", "))
         end
     end
@@ -200,7 +204,7 @@ local function notes(rows, setWarnings)
     for _, n in ipairs(sorted(lost)) do
         out[#out + 1] = named(L["Breaks a %d-piece set bonus (not scored)"]:format(n), lost[n])
     end
-    if #out == 0 then flag("SET_BONUS_NOT_SCORED", L["Set item: bonus not scored"]) end
+    flag("SET_BONUS_NOT_SCORED", L["Set item: bonus not scored"])
     flag("EFFECT_ESTIMATED", L["Use effect counted as its average over the cooldown"])
     flag("BASELINE_EFFECT_ESTIMATED", L["The replaced item's use effect is counted as its average"])
     flag("EFFECT_NOT_SCORED", L["Has an effect that isn't scored"])

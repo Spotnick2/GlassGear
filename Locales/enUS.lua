@@ -120,6 +120,7 @@ return {
     "%s \194\183 %s",
     "an unrecognised stat",
     "%s (%s)",
+    "all",
     "Completes a %d-piece set bonus (not scored)",
     "Breaks a %d-piece set bonus (not scored)",
     "Set item: bonus not scored",
