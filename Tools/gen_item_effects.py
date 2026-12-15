@@ -17,6 +17,8 @@ second effect (a proc, a stacking buff), or a part of the same buff that isn't
 a scored stat (Eye of Moam's spell penetration, Blazing Emblem's absorb). It
 keeps "not scored" beside the average.
 
+`classes = { PALADIN = true }` is the item's class restriction, when it has one.
+
 Spell-only hit and crit, in percent, for caster weights only:
 
     spellUse = { HitRating = 7 }      an on-use buff, averaged like `stats`
@@ -84,6 +86,19 @@ STAT_TOKEN = {
     32: "ArcaneResist", 33: "FireResist", 34: "FrostResist", 35: "NatureResist", 36: "ShadowResist",
 }
 
+# WoWSims' Class enum (proto/common.proto) -> class token.
+CLASS_TOKEN = {1: "WARRIOR", 2: "PALADIN", 3: "HUNTER", 4: "ROGUE", 5: "PRIEST", 7: "SHAMAN",
+               8: "MAGE", 9: "WARLOCK", 11: "DRUID"}
+
+# Amounts a buff gives only under a condition. db.json adds them to the rest:
+# they're taken off, and the item is partial. A spell that states the same stat
+# twice and isn't here stops the run: read its tooltip.
+CONDITIONAL = {
+    # Flamebreak Talisman: "Increase your agility by 33 for 30 sec. If there is
+    # an elemental nearby, gain an additional 33."
+    1315878: {"Agility": 33},
+}
+
 # Effects db.json leaves to the sim's code, written by hand with their assumption.
 MANUAL = {
     # Zandalarian Hero Charm: "Increases your spell damage by up to 204 and your
@@ -110,7 +125,7 @@ def fetch(commit, source):
 
 
 def read_spells(path):
-    """{spellID: {"ends_early": bool, "parts": [(aura or effect type, points)]}} from the Go table."""
+    """{spellID: {"ends_early": bool, "parts": [(aura or effect type, points, misc)]}} from the Go table."""
     spells, cur = {}, None
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -121,7 +136,9 @@ def read_spells(path):
             elif cur is not None and line.startswith("\t\t\t{ID: "):
                 part = (re.search(r"Aura: dbcenums\.(\w+)", line) or re.search(r"Type: dbcenums\.(\w+)", line))
                 points = re.search(r"BasePoints: (-?[\d.]+)", line)
-                cur["parts"].append((part.group(1) if part else "?", float(points.group(1)) if points else 0))
+                misc = re.search(r"Misc: (-?\d+)", line)
+                cur["parts"].append((part.group(1) if part else "?", float(points.group(1)) if points else 0,
+                                     misc.group(1) if misc else "0"))
     if not spells:
         sys.exit(f"no spells read from {path}: its format changed")
     return spells
@@ -142,6 +159,13 @@ def effect_stats(effect):
     return {int(k): v for k, v in (first.get("stats") or {}).items()}
 
 
+def check_stated_once(effect, spell):
+    """Stop on a scored spell that states one stat twice, unless CONDITIONAL says which part is."""
+    stated = [(part, misc) for part, _, misc in spell["parts"] if part in STAT_AURAS or part in SPELL_AURA]
+    if len(set(stated)) < len(stated) and effect["buffId"] not in CONDITIONAL:
+        sys.exit(f"spell {effect['buffId']} states a stat twice: one may be conditional (CONDITIONAL)")
+
+
 def modelled(effect, spells):
     """The row fields of an on-use effect we score ("stats" or "spellUse", dur, cd, partial), else None."""
     use, spell = effect.get("onUse"), spells.get(effect.get("buffId"))
@@ -154,7 +178,7 @@ def modelled(effect, spells):
     if cd <= 0 or dur <= 0:
         return None
     row = {"dur": dur, "cd": cd}
-    source = effect_stats(effect)
+    source, extra = effect_stats(effect), CONDITIONAL.get(effect["buffId"], {})
     if source:
         stats, dropped = {}, False
         for stat, amount in source.items():
@@ -163,11 +187,13 @@ def modelled(effect, spells):
                 stats[token] = stats.get(token, 0) + amount
             elif amount:
                 dropped = True
+        for token, amount in extra.items():
+            stats[token] -= amount
         row["stats"] = stats
-        row["partial"] = dropped or any(part not in STAT_AURAS for part, _ in spell["parts"])
+        row["partial"] = dropped or bool(extra) or any(part not in STAT_AURAS for part, _, _ in spell["parts"])
         return row if stats else None
-    row["spellUse"] = {SPELL_AURA[part]: points for part, points in spell["parts"] if part in SPELL_AURA}
-    row["partial"] = any(part not in SPELL_AURA for part, _ in spell["parts"])
+    row["spellUse"] = {SPELL_AURA[part]: points for part, points, _ in spell["parts"] if part in SPELL_AURA}
+    row["partial"] = any(part not in SPELL_AURA for part, _, _ in spell["parts"])
     return row if row["spellUse"] else None
 
 
@@ -196,6 +222,7 @@ def main():
         for e in effects:
             m = modelled(e, spells)
             if m and not found:
+                check_stated_once(e, spells[e["buffId"]])
                 found = m
             elif counts(e):
                 other = True
@@ -203,6 +230,7 @@ def main():
         if found or equip:
             row = dict(found or {}, name=item.get("name", "?"), phase=item.get("phase"), spellEquip=equip)
             row["partial"] = other or bool(row.get("partial"))
+            row["classes"] = [CLASS_TOKEN[c] for c in item.get("classAllowlist") or []]
             rows[item["id"]] = row
     phases = {item["id"]: item.get("phase") for item in db["items"]}
     for iid, row in MANUAL.items():
@@ -219,8 +247,9 @@ def main():
         "-- wowsims team). Do not edit by hand: change the generator and re-run it.",
         "-- dur and cd in seconds; ratings in rating points. partial: the item has",
         "-- another effect that isn't scored. spellUse / spellEquip: hit and crit in",
-        "-- percent for spells only, on use / while worn (caster weights only). An",
-        "-- item missing here keeps EFFECT_NOT_SCORED, never a silent zero.",
+        "-- percent for spells only, on use / while worn (caster weights only).",
+        "-- classes: the item's class restriction. An item missing here keeps",
+        "-- EFFECT_NOT_SCORED, never a silent zero.",
         "------------------------------------------------------------",
         "",
         "local GG = GlassGear",
@@ -235,6 +264,8 @@ def main():
                 fields.append(f"{key} = {{ " + ", ".join(f"{t} = {num(v)}" for t, v in sorted(r[key].items())) + " }")
         if r["partial"]:
             fields.append("partial = true")
+        if r.get("classes"):
+            fields.append("classes = { " + ", ".join(f"{c} = true" for c in sorted(r["classes"])) + " }")
         note = f", phase {r['phase']}" if r.get("phase") else ""
         note = f"{note}; {r['note']}" if r.get("note") else note
         note = f" ({note.lstrip(', ')})" if note else ""

@@ -24,6 +24,8 @@
     left out (its value stops at the target's resistance), and so is the shared trinket lock-out.
     A buff that ends before its duration has no such average and isn't scored: one that casts use up
     (Weakness Analyzer, Eye of the Dead) or that needs you seated (the drinks).
+    An amount that depends on a condition (Flamebreak Talisman's second 33 agility, with an elemental
+    nearby) isn't counted, and the item also gets `EFFECT_NOT_SCORED`.
   - **Spell-only hit and crit** (Eye of the Beast: 1 % spell crit worn, 7 % spell hit on use) come
     from the same file, since `GetItemStats` doesn't return them. They count only under a
     caster's weights: spell damage or healing weighted, attack power not. The worn part isn't an
@@ -81,6 +83,8 @@ The comparison **enumerates the legal resulting configurations** instead of pick
      Forever Warrior or Paladin gets plate at 40, a Hunter or Shaman mail at 40. At runtime this is
      read from the character's skills, and the table is only the fallback.
    - A failure is `ineligible` with `PROFICIENCY`.
+   - A class restriction ("Classes: Paladin") is known only for the items of `Data/ItemEffects.lua`:
+     `ineligible` with `WRONG_CLASS`.
    - An armor type the character can wear only after a later level is treated like a level
      requirement (rule 6).
    - **Class gate (hard, never a setting):** an item the class can't wear or wield (yet) is never

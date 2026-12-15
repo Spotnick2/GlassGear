@@ -197,7 +197,7 @@ end
 --                average: a short fight gets more.
 --   spellUse   = the same for spell-only hit and crit
 --   spellEquip = { [token] = percent }, spell-only, always on while worn
---   dur, cd, partial
+--   dur, cd, partial, classes (the item's class restriction, or nil)
 -- Read it through Stats.EffectParts: the spell-only parts depend on the profile.
 local effectCache = {}
 function Stats.Effect(itemID)
@@ -220,7 +220,7 @@ function Stats.Effect(itemID)
         for token, percent in pairs(row.spellEquip or {}) do spellEquip[token] = percent end
         if next(tokens) or next(spellUse) or next(spellEquip) then
             out = { tokens = tokens, spellUse = spellUse, spellEquip = spellEquip,
-                dur = row.dur, cd = row.cd, partial = row.partial == true }
+                dur = row.dur, cd = row.cd, partial = row.partial == true, classes = row.classes }
         end
     end
     effectCache[itemID] = out

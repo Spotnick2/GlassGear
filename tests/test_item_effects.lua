@@ -35,6 +35,9 @@ for id, why in pairs({ [21473] = "Eye of Moam: spell penetration", [2802] = "Bla
     [13164] = "Heart of the Scale: damage shield", [10418] = "Glimmering Mithril Insignia: fear immunity" }) do
     eq(GG.Data.ItemEffects[id] and GG.Data.ItemEffects[id].partial, true, why .. " isn't scored")
 end
+-- Flamebreak Talisman: 33 agility, and 33 more only with an elemental nearby.
+near(Stats.Effect(280071).tokens.Agility, 33 * 30 / 300, "Flamebreak Talisman: the guaranteed 33 only")
+eq(Stats.Effect(280071).partial, true, "...the conditional part isn't scored")
 for _, id in ipairs({ 18820, 21180, 249469, 13968 }) do
     eq(GG.Data.ItemEffects[id] and GG.Data.ItemEffects[id].partial, nil, "item " .. id .. ": fully modelled")
 end
@@ -152,6 +155,18 @@ near(xs.score, 9 * 7 * 20 / 300, "an X on crit drops the worn crit only")
 near(xs.use, 9 * 7 * 20 / 300, "...the rest is the on-use part")
 near(Score.Compute({}, { weights = casterW, ignored = {} }, Stats.Effect(13968)).use, 9 * 7 * 20 / 300,
     "the crit it always gives isn't an estimate: only the hit is")
+
+-- Gri'lek's Charm of Valor (19952) is for paladins.
+local charm = trinket(19952)
+r = evalWith(casterW, charm)
+eq(r.status, "ineligible", "Gri'lek's Charm of Valor: not for a priest")
+check(H.has(r.eligibility.reasons, "WRONG_CLASS"), "...WRONG_CLASS")
+local paladin = {}
+for k, v in pairs(F.priest) do paladin[k] = v end
+paladin.class = "PALADIN"
+r = E.One({ item = charm, recipient = paladin, spec = "PALADIN.HOLY", current = true,
+    profile = { id = "w", source = "imported-pawn", version = "1", weights = casterW, ignored = {} }, baseline = F.baseline() })
+near(r.score and r.score.candidate, 12 * 10 * 15 / 180, "...a paladin gets its spell crit average")
 
 -- The estimate rules out a slot (Codex on #100): worn 8 from stats and 10 from a
 -- use average, candidate 5. Without the average, 5 beats the second trinket.

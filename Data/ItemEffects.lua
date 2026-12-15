@@ -8,8 +8,9 @@
 -- wowsims team). Do not edit by hand: change the generator and re-run it.
 -- dur and cd in seconds; ratings in rating points. partial: the item has
 -- another effect that isn't scored. spellUse / spellEquip: hit and crit in
--- percent for spells only, on use / while worn (caster weights only). An
--- item missing here keeps EFFECT_NOT_SCORED, never a silent zero.
+-- percent for spells only, on use / while worn (caster weights only).
+-- classes: the item's class restriction. An item missing here keeps
+-- EFFECT_NOT_SCORED, never a silent zero.
 ------------------------------------------------------------
 
 local GG = GlassGear
@@ -24,7 +25,7 @@ GG.Data.ItemEffects = {
     [15873] = { dur = 125, cd = 600, stats = { Agility = -10, Stamina = 40, Strength = -10 }, partial = true }, -- Ragged John's Neverending Cup (phase 1)
     [18820] = { dur = 15, cd = 90, stats = { Healing = 175, SpellDamage = 175 } }, -- Talisman of Ephemeral Power (phase 2)
     [19950] = { dur = 20, cd = 120, stats = { Healing = 306, SpellDamage = 153 } }, -- Zandalarian Hero Charm (phase 2; per-cast decay, 7 casts assumed)
-    [19952] = { dur = 15, cd = 180, spellUse = { CritRating = 10 } }, -- Gri'lek's Charm of Valor (phase 2)
+    [19952] = { dur = 15, cd = 180, spellUse = { CritRating = 10 }, classes = { PALADIN = true } }, -- Gri'lek's Charm of Valor (phase 2)
     [20636] = { dur = 15, cd = 90, stats = { Healing = 350 } }, -- Hibernation Crystal (phase 2)
     [21180] = { dur = 20, cd = 120, stats = { Ap = 280, Rap = 280 } }, -- Earthstrike (phase 2)
     [21473] = { dur = 30, cd = 180, stats = { SpellDamage = 50 }, partial = true }, -- Eye of Moam (phase 2)
@@ -36,6 +37,6 @@ GG.Data.ItemEffects = {
     [249470] = { dur = 15, cd = 300, stats = { Ap = 55, Rap = 55 } }, -- Molten Heart of the Mountain (phase 1)
     [270226] = { dur = 15, cd = 300, stats = { Agility = 16, Intellect = 16, Spirit = 16, Stamina = 16, Strength = 16 } }, -- Golden Banana (phase 1)
     [272439] = { dur = 15, cd = 360, stats = { Spirit = 72 } }, -- Serenity Field (phase 1)
-    [280071] = { dur = 30, cd = 300, stats = { Agility = 66 } }, -- Flamebreak Talisman (phase 1)
+    [280071] = { dur = 30, cd = 300, stats = { Agility = 33 }, partial = true }, -- Flamebreak Talisman (phase 1)
     [284042] = { dur = 20, cd = 180, stats = { Spirit = 25 }, partial = true }, -- Eluvi'tor (phase 1)
 }

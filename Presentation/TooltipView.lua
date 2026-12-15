@@ -43,6 +43,7 @@ local REASON_TEXT = {
     UNKNOWN_SPEC = L["spec not set"],
     NOT_SPEC_ARMOR = L["not for this spec"],
     PROFICIENCY = L["can't use"],
+    WRONG_CLASS = L["can't use"],
     NEEDS_TRAINING = L["needs training"],
     NOT_EQUIPPABLE = L["can't use"],
     UNIQUE_EQUIPPED = L["unique, equipped"],

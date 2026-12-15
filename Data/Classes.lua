@@ -102,12 +102,16 @@ Classes.WEAPONS = {
 
 -- Can this class use the item at all? `facts` has classID (2 weapon, 4 armor)
 -- and subclassID. Returns ok, reason, learnLevel:
+--   false, "WRONG_CLASS"            the item is for other classes: known only for
+--                                    the items of Data/ItemEffects.lua (#99)
 --   false, "PROFICIENCY"            the class never uses it
 --   false, "NEEDS_TRAINING", lvl    learnable at lvl <= level, but the known
 --                                    skills (runtime) say it isn't trained
 --   true,  "LATER_LEVEL", lvl       learnable at a later level
 --   true                             usable now
 function Classes.CanUse(classToken, level, facts, knownArmor)
+    local only = facts.effect and facts.effect.classes
+    if only and not only[classToken or ""] then return false, "WRONG_CLASS" end
     if facts.classID == 2 then
         local w = Classes.WEAPONS[classToken or ""]
         if not (w and w[facts.subclassID]) then return false, "PROFICIENCY" end
