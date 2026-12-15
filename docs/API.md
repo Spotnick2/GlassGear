@@ -195,6 +195,8 @@ local p = api.AssessProtection({ bag = 0, slot = 3 }, { noWeights = "ignore" }) 
   - The baseline is stale, incomplete, `fallback-current` or `maybeBehind`.
   - An item has `EFFECT_NOT_SCORED`, `EFFECT_ESTIMATED` (an on-use average, #99), `SET_BONUS_NOT_SCORED`
     or `NO_SUPPORTED_STATS` and its supported score is not already an upgrade.
+  - `ESTIMATE_DECIDES`: without the on-use average of another worn or owned item, the answer would
+    be an upgrade.
   - Item data is missing.
 - **Alts** (GG-203). An alt the item can't reach has no say. An alt's upgrade on an item whose
   transfer is `unknown` (account-bound kinds, unprobed) keeps the item: `unknown`,

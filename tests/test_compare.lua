@@ -121,6 +121,23 @@ eq(useRow and useRow.candidate, "29.2", "a 'Use: Spell Damage (average)' row: 17
 eq(useRow and useRow.level, "ok", "...weighted and better: green")
 check(anyWarning(tv, "average over the cooldown"), "...and the note says it's an average")
 
+-- Spell-only hit and crit (Eye of the Beast) have their own rows, for caster weights only.
+WoW.items[13968] = { name = "Eye of the Beast", equipLoc = "INVTYPE_TRINKET", classID = 4, subclassID = 0,
+    stats = {}, spell = "Eye of the Beast" }
+local ef = GG.Compat.ItemFacts(WoW.link(13968))
+local function eyeRows(weights)
+    local out = {}
+    local ev = CV.Build({ status = "upgrade", reasons = {}, limitations = {}, score = { candidate = 2, baseline = 1, delta = 1, pct = 1 } },
+        { specName = "S", candidate = { name = "E", tokens = ef.tokens, effect = ef.effect }, replaced = {},
+          profile = { name = "P", weights = weights } })
+    for _, row in ipairs(ev.rows) do out[row.label] = row.candidate end
+    return out
+end
+local caster = eyeRows({ SpellDamage = 1, HitRating = 9, CritRating = 12 })
+eq(caster["Crit % (spells only)"], "1", "a 'Crit % (spells only)' row: 1")
+check(caster["Use: Hit % (average)"] ~= nil, "a 'Use: Hit % (average)' row")
+eq(next(eyeRows({ Ap = 1, HitRating = 9, CritRating = 12 })), nil, "attack power weights: neither row")
+
 ------------------------------------------------------------
 -- The window.
 ------------------------------------------------------------

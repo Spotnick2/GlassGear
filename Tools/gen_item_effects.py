@@ -12,31 +12,61 @@ Written: the on-use effects that grant stats Glass Gear scores, as
 
 Glass Gear counts them as their average over the cooldown (Data/Stats.lua,
 Stats.Effect). Ratings stay rating points here; Stats.Effect converts them.
-`partial = true` marks an item with another effect this file doesn't model
-(a proc, a stacking buff): that one stays "not scored".
+`partial = true` marks an item that does something more than this file says: a
+second effect (a proc, a stacking buff), or a part of the same buff that isn't
+a scored stat (Eye of Moam's spell penetration, Blazing Emblem's absorb). It
+keeps "not scored" beside the average.
+
+Spell-only hit and crit, in percent, for caster weights only:
+
+    spellUse = { HitRating = 7 }      an on-use buff, averaged like `stats`
+    spellEquip = { CritRating = 1 }   always on while worn
+
+GetItemStats doesn't return the equip one (Eye of the Beast scored 0 in game,
+2026-12-15). It's db.json's `pseudoStats`. A use buff db.json gives no stats
+for is read from `sim/core/spelldata/spells_auto_gen.go`, same commit.
 
 Left out, so they stay "effect not scored":
 - procs, and stacking or per-cast effects (`stackingAura`, `stackProc`),
   except the hand-written entries in MANUAL;
+- a buff that casts use up (`ProcCharges`: Weakness Analyzer's crit, gone at the
+  first direct crit; Eye of the Dead's five heals) or that an action ends
+  (`AuraInterrupt`: the drinks, Lapidis Tankard and Skum's Bucket, only while
+  seated): it doesn't last its duration, so the average would overrate it;
 - spell penetration (its value stops at the target's resistance, so a linear
   weight overrates it), health, mana and armor penetration.
 
 Usage:
-    python -I Tools/gen_item_effects.py [--commit <sha>] [--json <db.json>] [--out Data/ItemEffects.lua]
+    python -I Tools/gen_item_effects.py [--commit <sha>] [--out Data/ItemEffects.lua]
 
-Without --json it downloads db.json at the commit into .cache/ (gitignored).
+It downloads both files at the commit into .cache/ (gitignored), once.
 """
 
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 COMMIT = "be486d972b89913fa818348812804924f194db38"   # wowsims/forever master, 2026-12-15
-URL = "https://raw.githubusercontent.com/wowsims/forever/{}/assets/database/db.json"
+URL = "https://raw.githubusercontent.com/wowsims/forever/{}/{}"
+DB = "assets/database/db.json"
+SPELLS = "sim/core/spelldata/spells_auto_gen.go"
+
+# Spell-only percent stats: WoWSims' PseudoStat enum (proto/common.proto) for
+# what an item gives while worn, and the aura of a use buff -> token.
+SPELL_PSEUDO = {13: "HitRating", 15: "CritRating"}
+MELEE_PSEUDO = {13: 12, 15: 14}     # the same stat for melee: both set = not spell-only
+SPELL_AURA = {"A_MOD_SPELL_HIT_CHANCE": "HitRating", "A_MOD_SPELL_CRIT_CHANCE": "CritRating"}
+
+# The auras db.json's stats stand for. A spell with any other part is partial.
+STAT_AURAS = {
+    "A_MOD_STAT", "A_MOD_ATTACK_POWER", "A_MOD_RANGED_ATTACK_POWER", "A_MOD_DAMAGE_DONE",
+    "A_MOD_HEALING_DONE", "A_MOD_RESISTANCE", "A_MOD_BLOCK_VALUE_FLAT", "A_MOD_POWER_REGEN",
+}
 
 # WoWSims' Stat enum (proto/common.proto) -> Glass Gear token. None: not modelled.
 STAT_TOKEN = {
@@ -67,16 +97,43 @@ MANUAL = {
 }
 
 
-def fetch(commit):
+def fetch(commit, source):
     cache = os.path.join(REPO, ".cache")
     os.makedirs(cache, exist_ok=True)
-    path = os.path.join(cache, f"wowsims-forever-db-{commit[:12]}.json")
+    path = os.path.join(cache, f"wowsims-forever-{commit[:12]}-{os.path.basename(source)}")
     if not os.path.exists(path):
-        with urllib.request.urlopen(URL.format(commit), timeout=60) as r:
+        with urllib.request.urlopen(URL.format(commit, source), timeout=60) as r:
             data = r.read()
         with open(path, "wb") as f:
             f.write(data)
     return path
+
+
+def read_spells(path):
+    """{spellID: {"ends_early": bool, "parts": [(aura or effect type, points)]}} from the Go table."""
+    spells, cur = {}, None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            head = re.match(r"\t\{ID: (\d+), Name: ", line)
+            if head:
+                cur = {"ends_early": "ProcCharges: " in line or "AuraInterrupt: " in line, "parts": []}
+                spells[int(head.group(1))] = cur
+            elif cur is not None and line.startswith("\t\t\t{ID: "):
+                part = (re.search(r"Aura: dbcenums\.(\w+)", line) or re.search(r"Type: dbcenums\.(\w+)", line))
+                points = re.search(r"BasePoints: (-?[\d.]+)", line)
+                cur["parts"].append((part.group(1) if part else "?", float(points.group(1)) if points else 0))
+    if not spells:
+        sys.exit(f"no spells read from {path}: its format changed")
+    return spells
+
+
+def spell_equip(item):
+    """{token: percent} an item gives to spells only, while worn."""
+    pseudo = item.get("pseudoStats") or []
+
+    def at(i):
+        return pseudo[i] if i < len(pseudo) else 0
+    return {token: at(i) for i, token in SPELL_PSEUDO.items() if at(i) and not at(MELEE_PSEUDO[i])}
 
 
 def effect_stats(effect):
@@ -85,21 +142,33 @@ def effect_stats(effect):
     return {int(k): v for k, v in (first.get("stats") or {}).items()}
 
 
-def modelled(effect):
-    """(stats dict, dur s, cd s) for an on-use stat effect we score, else None."""
-    use = effect.get("onUse")
+def modelled(effect, spells):
+    """The row fields of an on-use effect we score ("stats" or "spellUse", dur, cd, partial), else None."""
+    use, spell = effect.get("onUse"), spells.get(effect.get("buffId"))
     if not use or effect.get("stackingAura") or effect.get("stackProc"):
+        return None
+    if not spell or spell["ends_early"]:
         return None
     cd = (use.get("cooldownMs") or 0) / 1000
     dur = (effect.get("effectDurationMs") or 0) / 1000
     if cd <= 0 or dur <= 0:
         return None
-    stats = {}
-    for stat, amount in effect_stats(effect).items():
-        token = STAT_TOKEN.get(stat)
-        if token and amount:
-            stats[token] = stats.get(token, 0) + amount
-    return (stats, dur, cd) if stats else None
+    row = {"dur": dur, "cd": cd}
+    source = effect_stats(effect)
+    if source:
+        stats, dropped = {}, False
+        for stat, amount in source.items():
+            token = STAT_TOKEN.get(stat)
+            if token and amount:
+                stats[token] = stats.get(token, 0) + amount
+            elif amount:
+                dropped = True
+        row["stats"] = stats
+        row["partial"] = dropped or any(part not in STAT_AURAS for part, _ in spell["parts"])
+        return row if stats else None
+    row["spellUse"] = {SPELL_AURA[part]: points for part, points in spell["parts"] if part in SPELL_AURA}
+    row["partial"] = any(part not in SPELL_AURA for part, _ in spell["parts"])
+    return row if row["spellUse"] else None
 
 
 def counts(effect):
@@ -114,27 +183,27 @@ def num(v):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--commit", default=COMMIT)
-    ap.add_argument("--json")
     ap.add_argument("--out", default=os.path.join(REPO, "Data", "ItemEffects.lua"))
     a = ap.parse_args()
-    path = a.json or fetch(a.commit)
-    with open(path, encoding="utf-8") as f:
+    with open(fetch(a.commit, DB), encoding="utf-8") as f:
         db = json.load(f)
+    spells = read_spells(fetch(a.commit, SPELLS))
 
     rows = {}
     for item in db["items"]:
         effects = item.get("itemEffects") or []
         found, other = None, False
         for e in effects:
-            m = modelled(e)
+            m = modelled(e, spells)
             if m and not found:
                 found = m
             elif counts(e):
                 other = True
-        if found:
-            stats, dur, cd = found
-            rows[item["id"]] = {"name": item.get("name", "?"), "dur": dur, "cd": cd, "stats": stats,
-                                "partial": other, "phase": item.get("phase")}
+        equip = spell_equip(item)
+        if found or equip:
+            row = dict(found or {}, name=item.get("name", "?"), phase=item.get("phase"), spellEquip=equip)
+            row["partial"] = other or bool(row.get("partial"))
+            rows[item["id"]] = row
     phases = {item["id"]: item.get("phase") for item in db["items"]}
     for iid, row in MANUAL.items():
         rows[iid] = dict(row, partial=False, phase=phases.get(iid))
@@ -149,8 +218,9 @@ def main():
         "-- (https://github.com/wowsims/forever, MIT License, Copyright (c) 2022",
         "-- wowsims team). Do not edit by hand: change the generator and re-run it.",
         "-- dur and cd in seconds; ratings in rating points. partial: the item has",
-        "-- another effect that isn't scored. An item missing here keeps",
-        "-- EFFECT_NOT_SCORED, never a silent zero.",
+        "-- another effect that isn't scored. spellUse / spellEquip: hit and crit in",
+        "-- percent for spells only, on use / while worn (caster weights only). An",
+        "-- item missing here keeps EFFECT_NOT_SCORED, never a silent zero.",
         "------------------------------------------------------------",
         "",
         "local GG = GlassGear",
@@ -159,13 +229,16 @@ def main():
     ]
     for iid in sorted(rows):
         r = rows[iid]
-        stats = ", ".join(f"{t} = {num(v)}" for t, v in sorted(r["stats"].items()))
-        partial = ", partial = true" if r["partial"] else ""
+        fields = [f"dur = {num(r['dur'])}", f"cd = {num(r['cd'])}"] if r.get("cd") else []
+        for key in ("stats", "spellUse", "spellEquip"):
+            if r.get(key):
+                fields.append(f"{key} = {{ " + ", ".join(f"{t} = {num(v)}" for t, v in sorted(r[key].items())) + " }")
+        if r["partial"]:
+            fields.append("partial = true")
         note = f", phase {r['phase']}" if r.get("phase") else ""
         note = f"{note}; {r['note']}" if r.get("note") else note
         note = f" ({note.lstrip(', ')})" if note else ""
-        lines.append(f"    [{iid}] = {{ dur = {num(r['dur'])}, cd = {num(r['cd'])}, stats = {{ {stats} }}{partial} }},"
-                     f" -- {r['name']}{note}")
+        lines.append(f"    [{iid}] = {{ {', '.join(fields)} }}, -- {r['name']}{note}")
     lines += ["}", ""]
     with open(a.out, "w", encoding="utf-8", newline="\r\n") as f:
         f.write("\n".join(lines))

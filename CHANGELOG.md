@@ -18,7 +18,10 @@
   cooldown: Frozen Heart of the Mountain's +29 shadow damage for 15 sec every 5 min counts as
   about 1.5. The tooltip says it's an average, and the comparison window shows it on its own
   "Use: … (average)" row. The data comes from WoWSims Forever. Procs and effects that aren't a
-  stat still aren't scored. Shatter protection still keeps an item whose effect is only estimated.
+  stat still aren't scored. Shatter protection still keeps an item whose effect is only estimated,
+  or that only loses to another item's estimate.
+- **Eye of the Beast counts for casters.** The game doesn't report its spell crit and spell hit as
+  stats, so it scored 0 and any other trinket showed as an upgrade over it.
 
 ## v0.1.0-alpha3
 

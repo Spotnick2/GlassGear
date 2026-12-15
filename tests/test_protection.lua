@@ -253,4 +253,57 @@ local copy = api.AssessProtection(bag(1))
 copy.recipients[1].spec = "mangled"
 eq(api.AssessProtection(bag(1)).recipients[1].spec, "PRIEST.SHADOW", "answers are copies")
 
+------------------------------------------------------------
+-- #99: an on-use average may not be what makes an item safe to disenchant
+-- (Codex on #100). Made-up effects, always up, so the average is the amount.
+------------------------------------------------------------
+GG.Data.ItemEffects[990070] = { dur = 60, cd = 60, stats = { Intellect = 10 } }
+local function trinket(name, n, spell)
+    return { name = name, equipLoc = "INVTYPE_TRINKET", classID = 4, subclassID = 0, stats = n and { [INT] = n } or {},
+        bindType = 2, spell = spell }
+end
+WoW.items[990070] = trinket("Use Trinket", nil, "Use")
+WoW.items[71] = trinket("Trinket Eight", 8)
+WoW.items[72] = trinket("Trinket Five", 5)
+WoW.items[73] = trinket("Trinket Twelve", 12)
+WoW.items[74] = trinket("Trinket Three", 3)
+WoW.items[75] = trinket("Trinket Two", 2)
+for _, s in ipairs(all) do GG.Prefs.SetTracked(GG.player.key, s, s == "PRIEST.SHADOW", all) end
+local function assess(worn13, worn14, candidate, owned)
+    WoW.equipped = { [3] = 50, [13] = worn13, [14] = worn14 }
+    WoW.fire("PLAYER_EQUIPMENT_CHANGED", 13, false)
+    WoW.fire("PLAYER_EQUIPMENT_CHANGED", 14, false)
+    WoW.bags[0] = { [1] = { itemID = candidate, isBound = false, guid = "Item-1-CAND" },
+        [2] = owned and { itemID = owned, isBound = true, guid = "Item-1-OWN" } or nil }
+    WoW.fire("BAG_UPDATE", 0)
+    WoW.fire("BAG_UPDATE_DELAYED")
+    WoW.flush()
+    local a = api.AssessProtection(bag(1))
+    return a, api.Evaluate({ item = bag(1), scope = "current" }).results[1]
+end
+local a, shown = assess(71, 73, 72)
+eq(a.verdict, "clear", "control: 5 against worn 8 and 12 is clear")
+a, shown = assess(71, 990070, 72)
+eq(shown.status, "no_upgrade", "5 against a worn 8 and a use average of 10: shown as no upgrade")
+eq(a.verdict, "unknown", "...but only the estimate says so: kept")
+check(has(a.reasons, "ESTIMATE_DECIDES"), "...reason ESTIMATE_DECIDES")
+
+-- A better owned item in the bags, whose worth is its use average.
+a, shown = assess(73, 74, 72, 71)
+check(has(shown.reasons, "OWNED_BETTER"), "control: the owned 8 beats the 5")
+eq(a.verdict, "clear", "...on its stats: clear")
+a, shown = assess(73, 74, 72, 990070)
+check(has(shown.reasons, "OWNED_BETTER"), "the owned use trinket beats the 5 on its average")
+eq(a.verdict, "unknown", "...an estimate: kept")
+check(has(a.reasons, "ESTIMATE_DECIDES"), "...reason ESTIMATE_DECIDES")
+
+-- A worn use trinket that keeps its position only by its average: the owned 8
+-- alone fills one position of two.
+a, shown = assess(990070, 75, 72, 71)
+check(has(shown.reasons, "OWNED_BETTER"), "worn use trinket and owned 8: both positions taken")
+eq(a.verdict, "unknown", "...one of them by an estimate: kept")
+check(has(a.reasons, "ESTIMATE_DECIDES"), "...reason ESTIMATE_DECIDES")
+
+for _, s in ipairs(all) do GG.Prefs.SetTracked(GG.player.key, s, true, all) end
+
 done("test_protection")

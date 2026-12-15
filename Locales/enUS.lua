@@ -262,6 +262,7 @@ return {
     "%s (spec default)",
     -- Presentation/CompareView.lua
     "Use: %s (average)",
+    "%s (spells only)",
     "%s (ignored)",
     "%s (not weighted)",
     "a saved equipment set",

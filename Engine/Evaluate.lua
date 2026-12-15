@@ -63,6 +63,22 @@ end
 
 local function add(list, v) list[#list + 1] = v end
 
+-- An item's effects (#99): an on-use average that counted in the score (`use`,
+-- Score.Compute's) is an estimate; anything else it does is named as not
+-- scored, a use effect this profile gives no weight to included.
+local function effectLimits(item, profile, prefix, out, use)
+    local average, _, partial = Stats.EffectParts(item.effect, profile)
+    if use then add(out, prefix .. "EFFECT_ESTIMATED")
+    elseif next(average) then partial = true end
+    if partial or (item.hasSpell and not item.effect) then add(out, prefix .. "EFFECT_NOT_SCORED") end
+end
+
+local function isUpgrade(best, settings)
+    if best.emptySlot then return best.candScore > 0 end
+    if best.baseScore > 0 then return best.delta / best.baseScore >= settings.threshold end
+    return best.delta > 0
+end
+
 -- What a profile can't score on this item: weighted-but-unscored tokens and
 -- WoWSims weights that are missing for stats the item has.
 local function scoringGaps(item, profile, prefix, out)
@@ -150,12 +166,8 @@ function Evaluate.One(input)
     -- Limitations that do not stop scoring.
     for _, key in ipairs(item.unsupported or {}) do add(res.limitations, "UNSUPPORTED_STAT:" .. key) end
     scoringGaps(item, profile, "", res.limitations)
-    -- Effects (#99): an on-use average is scored but estimated; anything
-    -- else the item does stays unscored.
-    if item.effect then add(res.limitations, "EFFECT_ESTIMATED") end
-    if item.hasSpell and (not item.effect or item.effect.partial) then add(res.limitations, "EFFECT_NOT_SCORED") end
-
     local cand = Score.Compute(item.tokens, profile, item.effect)
+    effectLimits(item, profile, "", res.limitations, cand.use)
     if cand.ignoredHit then
         res.status = "ineligible"
         local kind = cand.ignoredHit:match("^Is%u") and "IGNORED_TYPE:" or "IGNORED_STAT:"
@@ -183,7 +195,9 @@ function Evaluate.One(input)
         local copy = {}
         for k, v in pairs(b) do copy[k] = v end
         if b.state == "occupied" then
-            if b.tokens then copy.score = Score.Compute(b.tokens, profile, b.effect).score
+            if b.tokens then
+                local scored = Score.Compute(b.tokens, profile, b.effect)
+                copy.score, copy.use = scored.score, scored.use
             else copy.state = "unknown" end
         end
         if copy.state == "unknown" then res.baseline.complete = false end
@@ -247,13 +261,14 @@ function Evaluate.One(input)
                 local copy = {}
                 for k, v in pairs(best) do copy[k] = v end
                 copy.score = bestScore
+                copy.use = Score.Compute(best.tokens, profile, best.effect).use
                 copy.worn = nil
                 companion[s] = copy
             end
         end
     end
-    local best = SlotCompare.Best(candidate, slots, {
-        canDualWield = (input.recipient or {}).canDualWield, companion = companion })
+    local ctx = { canDualWield = (input.recipient or {}).canDualWield, companion = companion }
+    local best = SlotCompare.Best(candidate, slots, ctx)
 
     if best.state == "illegal" then
         res.status = "ineligible"
@@ -273,8 +288,7 @@ function Evaluate.One(input)
     for _, d in ipairs(best.displaced) do involved[#involved + 1] = d end
     if best.companion then involved[#involved + 1] = best.companion end
     for _, d in ipairs(involved) do
-        if d.effect then add(res.limitations, "BASELINE_EFFECT_ESTIMATED") end
-        if d.hasSpell and (not d.effect or d.effect.partial) then add(res.limitations, "BASELINE_EFFECT_NOT_SCORED") end
+        effectLimits(d, profile, "BASELINE_", res.limitations, d.use)
         for _, key in ipairs(d.unsupported or {}) do add(res.limitations, "BASELINE_UNSUPPORTED_STAT:" .. key) end
         scoringGaps(d, profile, "BASELINE_", res.limitations)
     end
@@ -305,11 +319,27 @@ function Evaluate.One(input)
     end
     res.score = { candidate = best.candScore, baseline = best.baseScore, delta = best.delta, pct = pct }
 
-    local upgrade
-    if best.emptySlot then upgrade = best.candScore > 0
-    elseif pct then upgrade = pct >= settings.threshold
-    else upgrade = best.delta > 0 end
+    local upgrade = isUpgrade(best, settings)
     res.status = upgrade and "upgrade" or "no_upgrade"
+    -- The comparison skipped a worn item because of its on-use average (the
+    -- other trinket scored less): when the candidate beats that item without
+    -- the average, the estimate is what says "no upgrade".
+    if not upgrade then
+        local floor, changed = {}, false
+        for slot, b in pairs(slots) do
+            floor[slot] = b
+            if b.use and b.use > 0 then
+                local copy = {}
+                for k, v in pairs(b) do copy[k] = v end
+                copy.score, floor[slot], changed = b.score - b.use, copy, true
+            end
+        end
+        if changed then
+            local sure = SlotCompare.Best(candidate, floor, ctx)
+            if sure.state == "legal" and isUpgrade(sure, settings) then add(res.limitations, "ESTIMATE_DECIDES") end
+        end
+    end
+    res.score.use = cand.use
     -- Another compatible slot couldn't be evaluated: a known upgrade stands,
     -- but "no upgrade" can't be concluded from the slots we could see.
     if not upgrade and best.unresolved then
@@ -331,7 +361,9 @@ end
 -- better owned items plus `opts.wornBetter` (worn items in the other
 -- positions that already beat the candidate) fill `positions` (2 for rings,
 -- trinkets and dual-wield one-handers), the candidate isn't presented as an
--- upgrade: no_upgrade, OWNED_BETTER, with the best owned one named.
+-- upgrade: no_upgrade, OWNED_BETTER, with the best owned one named. When they
+-- fill them only thanks to an on-use average (#99; `opts.wornSure`: the worn
+-- ones that win without theirs), it also says ESTIMATE_DECIDES.
 local function overlaps(a, b)
     for _, x in ipairs(a or {}) do for _, y in ipairs(b or {}) do if x == y then return true end end end
     return false
@@ -341,7 +373,7 @@ function Evaluate.ApplyOwned(res, owned, positions, opts)
     opts = opts or {}
     if res.status ~= "upgrade" or not res.score or type(res.score.delta) ~= "number" then return res end
     if res.eligibility and res.eligibility.equipNow == false then return res end
-    local better, perUnique = {}, {}
+    local better, perUnique, sure = {}, {}, 0
     for _, o in ipairs(owned or {}) do
         local r = o.result
         if r and r.status == "upgrade" and r.score and type(r.score.delta) == "number"
@@ -351,7 +383,16 @@ function Evaluate.ApplyOwned(res, owned, positions, opts)
             local u = o.item.unique
             local key = u and u.key
             if key then perUnique[key] = (perUnique[key] or 0) + 1 end
-            if not key or perUnique[key] <= (u.max or 1) then better[#better + 1] = o end
+            if not key or perUnique[key] <= (u.max or 1) then
+                better[#better + 1] = o
+                local estimated = false
+                for _, l in ipairs(r.limitations or {}) do
+                    if l == "BASELINE_EFFECT_ESTIMATED" then estimated = true end
+                end
+                if not estimated and r.score.delta - math.max(0, r.score.use or 0) > res.score.delta then
+                    sure = sure + 1
+                end
+            end
         end
     end
     if #better == 0 or #better + (opts.wornBetter or 0) < (positions or 1) then return res end
@@ -359,6 +400,9 @@ function Evaluate.ApplyOwned(res, owned, positions, opts)
     local top = better[1]
     res.status = "no_upgrade"
     add(res.reasons, "OWNED_BETTER")
+    if sure + (opts.wornSure or opts.wornBetter or 0) < (positions or 1) then
+        add(res.limitations, "ESTIMATE_DECIDES")
+    end
     res.ownedBetter = { itemID = top.item.itemID, itemString = top.item.itemString, link = top.link,
         delta = top.result.score.delta, pct = top.result.score.pct }
     return res

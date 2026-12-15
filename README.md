@@ -82,7 +82,8 @@ Spec keys are `CLASS.TREE` in English: `WARRIOR.ARMS`, `MAGE.FROST`, `DRUID.FERA
 - **Scores are estimates.** An item's score is the sum of its stats times your weights. It is not
   a DPS or healing simulation, and the percentages are item-score changes, not damage.
 - **Stats are scored, and on-use effects as an average.** A trinket's "Use: +175 spell damage for
-  15 sec" counts as its average over the cooldown (175 × 15/90 ≈ 29), which the tooltip says. Procs,
+  15 sec" counts as its average over the cooldown (175 × 15/90 ≈ 29), which the tooltip says. Spell
+  hit and crit (Eye of the Beast) count for caster weights only. Procs,
   other effects and set bonuses aren't scored; the tooltip says when an item has one ("Has an effect
   that isn't scored", "Completes a 2-piece set bonus").
 - **Enchants are left out** of both sides of a comparison: items are compared as base items.

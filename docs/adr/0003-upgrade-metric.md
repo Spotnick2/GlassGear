@@ -22,6 +22,14 @@
     (`BASELINE_EFFECT_ESTIMATED` on a replaced item). It's the long-fight average: a short fight
     gets more uses, and lining the effect up with cooldowns isn't modelled. Spell penetration is
     left out (its value stops at the target's resistance), and so is the shared trinket lock-out.
+    A buff that ends before its duration has no such average and isn't scored: one that casts use up
+    (Weakness Analyzer, Eye of the Dead) or that needs you seated (the drinks).
+  - **Spell-only hit and crit** (Eye of the Beast: 1 % spell crit worn, 7 % spell hit on use) come
+    from the same file, since `GetItemStats` doesn't return them. They count only under a
+    caster's weights: spell damage or healing weighted, attack power not. The worn part isn't an
+    estimate.
+  - `EFFECT_ESTIMATED` means the average counted in the score. A use effect whose stats the profile
+    doesn't weigh gets `EFFECT_NOT_SCORED`.
   - Any other equip, use or proc spell (`C_Item.GetItemSpell`) gets `EFFECT_NOT_SCORED`: procs,
     stacking or per-cast effects (one hand-written exception, Zandalarian Hero Charm), and effects
     that aren't a stat. An item with a modelled effect and another one gets both.
@@ -167,9 +175,14 @@ A remote baseline whose manifest differs is `maybeBehind` ([adr/0001](0001-sync-
 
 **Display versus protection.** Incomplete, stale, `fallback-current` or `maybeBehind` baselines may
 drive **labelled display estimates**. They can **never** make protection return `clear`. The same
-holds for `EFFECT_NOT_SCORED`, `EFFECT_ESTIMATED`, `SET_BONUS_NOT_SCORED` and `NO_SUPPORTED_STATS`: that recipient's
+holds for `EFFECT_NOT_SCORED`, `EFFECT_ESTIMATED`, `ESTIMATE_DECIDES`, `SET_BONUS_NOT_SCORED` and
+`NO_SUPPORTED_STATS`: that recipient's
 protection result is `unknown` (keep) unless the supported score alone is already an upgrade, which
 gives `protect`.
+
+`ESTIMATE_DECIDES` (#99): "no upgrade" only holds because of the on-use average of an item the
+candidate doesn't replace. Either it beats a worn item once that item's average is removed, or the
+better owned and worn items fill the positions only with theirs.
 
 ## Owned items (GG-122)
 
