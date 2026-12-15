@@ -24,3 +24,6 @@ docs/captures/
 # Tools/deploy.ps1 copies it from ../LibGlass. Never committed.
 Libs/LibGlass-1.0/
 __pycache__/
+
+# Downloaded generator inputs (Tools/gen_item_effects.py)
+.cache/

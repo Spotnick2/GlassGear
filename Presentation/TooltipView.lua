@@ -142,6 +142,7 @@ end
 -- it can reverse the comparison.
 local function notes(rows, setWarnings)
     local gained, lost, setUnscored, effect, baseEffect = {}, {}, false, false, false
+    local estimated, baseEstimated = false, false
     local gaps, baseGaps = {}, {}
     for _, row in ipairs(rows) do
         for _, l in ipairs(row.limitations) do
@@ -152,6 +153,8 @@ local function notes(rows, setWarnings)
             if l == "SET_BONUS_NOT_SCORED" then setUnscored = true end
             if l == "EFFECT_NOT_SCORED" then effect = true end
             if l == "BASELINE_EFFECT_NOT_SCORED" then baseEffect = true end
+            if l == "EFFECT_ESTIMATED" then estimated = true end
+            if l == "BASELINE_EFFECT_ESTIMATED" then baseEstimated = true end
             local gap, baseGap = statGap(l, "item"), statGap(l, "baseline")
             if gap then gaps[gap] = true end
             if baseGap then baseGaps[baseGap] = true end
@@ -167,6 +170,8 @@ local function notes(rows, setWarnings)
     for _, n in ipairs(sorted(gained)) do out[#out + 1] = L["Completes a %d-piece set bonus (not scored)"]:format(n) end
     for _, n in ipairs(sorted(lost)) do out[#out + 1] = L["Breaks a %d-piece set bonus (not scored)"]:format(n) end
     if setUnscored and #out == 0 then out[#out + 1] = L["Set item: bonus not scored"] end
+    if estimated then out[#out + 1] = L["Use effect counted as its average over the cooldown"] end
+    if baseEstimated then out[#out + 1] = L["The replaced item's use effect is counted as its average"] end
     if effect then out[#out + 1] = L["Has an effect that isn't scored"] end
     if baseEffect then out[#out + 1] = L["The replaced item has an effect that isn't scored"] end
     if next(gaps) then out[#out + 1] = L["Not scored: %s"]:format(joined(gaps)) end

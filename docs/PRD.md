@@ -117,8 +117,9 @@ They are detailed in [adr/0003](adr/0003-upgrade-metric.md). In summary:
 - Class, level and proficiency requirements apply. Above the character's level, the item is scored but
   marked `LATER_LEVEL`.
 - Enchants: both items are compared without enchants. Random suffix is kept.
-- Equip, use and proc effects and set bonuses are listed as limitations. They never count as a
-  modelled zero.
+- On-use stat effects count as their average over the cooldown, labelled as an estimate (#99).
+  Other equip, use and proc effects and set bonuses are listed as limitations. They never count as
+  a modelled zero.
 - Stale, incomplete or fallback baselines may drive labelled display estimates, but they can **never**
   give a `clear` protection verdict.
 - A generic item link is not a bag instance. Binding and transfer eligibility need the instance.

@@ -190,4 +190,29 @@ function Stats.UnscoredTokens(profile, facts)
     return out
 end
 
+-- An item's on-use stat effect as its average over the cooldown (#99), from
+-- Data/ItemEffects.lua: { tokens = { [token] = amount * dur / cd }, dur, cd,
+-- partial }, or nil when the item has none we model. Ratings become percent,
+-- as FromItemStats does. The long-fight average: a short fight gets more.
+local effectCache = {}
+function Stats.Effect(itemID)
+    if itemID == nil then return nil end
+    local hit = effectCache[itemID]
+    if hit ~= nil then return hit or nil end
+    local row = GG.Data.ItemEffects and GG.Data.ItemEffects[itemID]
+    local out = false
+    if row and row.cd and row.cd > 0 and row.dur and row.dur > 0 then
+        local share = math.min(row.dur, row.cd) / row.cd
+        local tokens = {}
+        for token, amount in pairs(row.stats or {}) do
+            if Stats.TOKENS[token] then
+                tokens[token] = amount * share / (Stats.RATING_PER_PERCENT[token] or 1)
+            end
+        end
+        if next(tokens) then out = { tokens = tokens, dur = row.dur, cd = row.cd, partial = row.partial == true } end
+    end
+    effectCache[itemID] = out
+    return out or nil
+end
+
 return Stats

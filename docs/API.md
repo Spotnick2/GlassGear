@@ -193,8 +193,8 @@ local p = api.AssessProtection({ bag = 0, slot = 3 }, { noWeights = "ignore" }) 
   ([adr/0006](adr/0006-independent-policies.md)).
 - **When it is never `clear`.**
   - The baseline is stale, incomplete, `fallback-current` or `maybeBehind`.
-  - An item has `EFFECT_NOT_SCORED`, `SET_BONUS_NOT_SCORED` or `NO_SUPPORTED_STATS` and its supported
-    score is not already an upgrade.
+  - An item has `EFFECT_NOT_SCORED`, `EFFECT_ESTIMATED` (an on-use average, #99), `SET_BONUS_NOT_SCORED`
+    or `NO_SUPPORTED_STATS` and its supported score is not already an upgrade.
   - Item data is missing.
 - **Alts** (GG-203). An alt the item can't reach has no say. An alt's upgrade on an item whose
   transfer is `unknown` (account-bound kinds, unprobed) keeps the item: `unknown`,

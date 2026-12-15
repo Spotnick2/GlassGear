@@ -19,6 +19,7 @@ Data\Stats.lua
 Data\Slots.lua
 Data\Classes.lua
 Data\ItemSets.lua
+Data\ItemEffects.lua
 Data\Defaults.lua
 Engine\Score.lua
 Engine\SlotCompare.lua

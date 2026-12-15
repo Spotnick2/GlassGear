@@ -5,7 +5,8 @@
 --
 -- input = {
 --   item      = { ready, itemID, itemString, equipLoc, classID, subclassID,
---                 reqLevel, setID, hasSpell, unique = {key,max}, tokens, unsupported },
+--                 reqLevel, setID, hasSpell, effect, unique = {key,max}, tokens, unsupported },
+--                 (effect: Data.Stats.Effect, an on-use average, #99)
 --   recipient = { key, name, realm, provenance, class, level, knownArmor, canDualWield },
 --   spec      = "PRIEST.HOLY", current = bool,
 --   profile   = { id, weights, ignored, source, version, updatedAt, armor = {subclass,...} } | nil,
@@ -149,9 +150,12 @@ function Evaluate.One(input)
     -- Limitations that do not stop scoring.
     for _, key in ipairs(item.unsupported or {}) do add(res.limitations, "UNSUPPORTED_STAT:" .. key) end
     scoringGaps(item, profile, "", res.limitations)
-    if item.hasSpell then add(res.limitations, "EFFECT_NOT_SCORED") end
+    -- Effects (#99): an on-use average is scored but estimated; anything
+    -- else the item does stays unscored.
+    if item.effect then add(res.limitations, "EFFECT_ESTIMATED") end
+    if item.hasSpell and (not item.effect or item.effect.partial) then add(res.limitations, "EFFECT_NOT_SCORED") end
 
-    local cand = Score.Compute(item.tokens, profile)
+    local cand = Score.Compute(item.tokens, profile, item.effect)
     if cand.ignoredHit then
         res.status = "ineligible"
         local kind = cand.ignoredHit:match("^Is%u") and "IGNORED_TYPE:" or "IGNORED_STAT:"
@@ -179,7 +183,7 @@ function Evaluate.One(input)
         local copy = {}
         for k, v in pairs(b) do copy[k] = v end
         if b.state == "occupied" then
-            if b.tokens then copy.score = Score.Compute(b.tokens, profile).score
+            if b.tokens then copy.score = Score.Compute(b.tokens, profile, b.effect).score
             else copy.state = "unknown" end
         end
         if copy.state == "unknown" then res.baseline.complete = false end
@@ -217,7 +221,7 @@ function Evaluate.One(input)
                 okUse = okUse and not GG.Data.Slots.TWO_HAND[c.equipLoc or ""]
                     and SlotCompare.HandLegal(c, s, r.canDualWield)
                     and not (item.unique and c.unique and c.unique.key == item.unique.key)
-                local scored = okUse and Score.Compute(c.tokens, profile)
+                local scored = okUse and Score.Compute(c.tokens, profile, c.effect)
                 if scored and not scored.ignoredHit then
                     if not best or scored.score > bestScore then
                         best, bestScore, tie = c, scored.score, false
@@ -236,7 +240,7 @@ function Evaluate.One(input)
                     okUse, why = Classes.CanUse(r.class, r.level, wornAny, r.knownArmor)
                     okUse = okUse and why == nil and wornAny.reqLevel <= (r.level or 0)
                 end
-                local scored = okUse and Score.Compute(wornAny.tokens, profile)
+                local scored = okUse and Score.Compute(wornAny.tokens, profile, wornAny.effect)
                 if scored and not scored.ignoredHit then best, bestScore = wornAny, scored.score end
             end
             if best and not tie then
@@ -269,7 +273,8 @@ function Evaluate.One(input)
     for _, d in ipairs(best.displaced) do involved[#involved + 1] = d end
     if best.companion then involved[#involved + 1] = best.companion end
     for _, d in ipairs(involved) do
-        if d.hasSpell then add(res.limitations, "BASELINE_EFFECT_NOT_SCORED") end
+        if d.effect then add(res.limitations, "BASELINE_EFFECT_ESTIMATED") end
+        if d.hasSpell and (not d.effect or d.effect.partial) then add(res.limitations, "BASELINE_EFFECT_NOT_SCORED") end
         for _, key in ipairs(d.unsupported or {}) do add(res.limitations, "BASELINE_UNSUPPORTED_STAT:" .. key) end
         scoringGaps(d, profile, "BASELINE_", res.limitations)
     end

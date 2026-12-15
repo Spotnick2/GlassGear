@@ -14,6 +14,11 @@
   school damage, so the warning that they were left out is gone. If you imported WoWSims weights
   before, import them again so those stats stop showing as missing. WoWSims doesn't export health
   per 5 seconds: set it by hand in `/gg profiles` if your spec weighs it.
+- **On-use trinkets count.** A "Use:" effect that gives a stat now counts as its average over the
+  cooldown: Frozen Heart of the Mountain's +29 shadow damage for 15 sec every 5 min counts as
+  about 1.5. The tooltip says it's an average, and the comparison window shows it on its own
+  "Use: … (average)" row. The data comes from WoWSims Forever. Procs and effects that aren't a
+  stat still aren't scored. Shatter protection still keeps an item whose effect is only estimated.
 
 ## v0.1.0-alpha3
 

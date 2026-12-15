@@ -352,11 +352,11 @@ local function ownedCheck(r, input, owned, companionsWithout, protection, charge
     -- those positions (rings, trinkets, dual-wield weapons).
     local wornBetter = 0
     if positions > 1 and input.profile then
-        local mine = GG.Engine.Score.Compute(item.tokens or {}, input.profile).score
+        local mine = GG.Engine.Score.Compute(item.tokens or {}, input.profile, item.effect).score
         for _, s in ipairs(GG.Data.Slots.FOR_EQUIP_LOC[item.equipLoc] or {}) do
             local b = input.baseline and input.baseline.slots and input.baseline.slots[s]
             if b and b.state == "occupied" and b.tokens
-                and GG.Engine.Score.Compute(b.tokens, input.profile).score > mine then
+                and GG.Engine.Score.Compute(b.tokens, input.profile, b.effect).score > mine then
                 wornBetter = wornBetter + 1
             end
         end

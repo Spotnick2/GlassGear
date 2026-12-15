@@ -122,6 +122,8 @@ return {
     "Completes a %d-piece set bonus (not scored)",
     "Breaks a %d-piece set bonus (not scored)",
     "Set item: bonus not scored",
+    "Use effect counted as its average over the cooldown",
+    "The replaced item's use effect is counted as its average",
     "Has an effect that isn't scored",
     "The replaced item has an effect that isn't scored",
     "Not scored: %s",
@@ -259,6 +261,7 @@ return {
     "profile",
     "%s (spec default)",
     -- Presentation/CompareView.lua
+    "Use: %s (average)",
     "%s (ignored)",
     "%s (not weighted)",
     "a saved equipment set",

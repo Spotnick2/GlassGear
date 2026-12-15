@@ -145,7 +145,10 @@ end
 -- default-based no_upgrade is unchecked like a spec without weights (it
 -- follows opts.noWeights), never a reason for clear.
 ------------------------------------------------------------
-local UNSAFE_LIMITS = { EFFECT_NOT_SCORED = true, NO_SUPPORTED_STATS = true, SET_BONUS_NOT_SCORED = true }
+-- EFFECT_ESTIMATED (#99): an on-use average is an estimate, so it keeps the
+-- item for now, as an unscored effect does (owner decision pending).
+local UNSAFE_LIMITS = { EFFECT_NOT_SCORED = true, EFFECT_ESTIMATED = true, NO_SUPPORTED_STATS = true,
+    SET_BONUS_NOT_SCORED = true }
 local UNSAFE_PREFIX = { "SET_BONUS_GAINED", "SET_BONUS_LOST", "TOKEN_NOT_SCORED", "UNSUPPORTED_STAT",
     "WEIGHT_MISSING", "BASELINE_" }
 

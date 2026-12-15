@@ -1,8 +1,10 @@
 ------------------------------------------------------------
 -- Engine/Score.lua - weighted item score (adr/0003). Pure: no game calls.
 --
---   Score.Compute(tokens, profile) -> {
---     score, ignoredHit = token|nil, noSupported = bool, used = {token=contribution} }
+--   Score.Compute(tokens, profile, effect) -> {
+--     score, ignoredHit = token|nil, noSupported = bool, used = {token=contribution},
+--     effect = the effect's part of score | nil }
+--   effect: Stats.Effect output (an on-use average, #99) or nil.
 --
 -- `tokens` is Data.Stats.FromItemStats output for an enchant-stripped item.
 -- A token the profile marks ignored (Pawn "X") makes the item ineligible for
@@ -13,7 +15,7 @@ local GG = GlassGear
 local Score = {}
 GG.Engine.Score = Score
 
-function Score.Compute(tokens, profile)
+function Score.Compute(tokens, profile, effect)
     local weights = profile and profile.weights or {}
     local ignored = profile and profile.ignored or {}
     local total, used, any = 0, {}, false
@@ -30,7 +32,21 @@ function Score.Compute(tokens, profile)
             any = true
         end
     end
-    return { score = total, ignoredHit = ignoredHit, noSupported = not any, used = used }
+    -- An on-use effect's average (Stats.Effect, #99), under "use:<token>".
+    -- An X on its stat drops that part only: the X rule is about the item's
+    -- own stats.
+    local effectScore
+    for token, value in pairs(effect and effect.tokens or {}) do
+        local w = weights[token]
+        if w and value ~= 0 and not ignored[token] then
+            local c = w * value
+            used["use:" .. token] = c
+            total = total + c
+            effectScore = (effectScore or 0) + c
+            any = true
+        end
+    end
+    return { score = total, ignoredHit = ignoredHit, noSupported = not any, used = used, effect = effectScore }
 end
 
 -- Item strings: "item:<id>:<enchant>:..." links and trimmed baseline strings.

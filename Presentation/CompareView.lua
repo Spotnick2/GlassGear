@@ -43,6 +43,11 @@ local function sum(items, into)
         for token, value in pairs(it.tokens or {}) do
             if type(value) == "number" then into[token] = (into[token] or 0) + value end
         end
+        -- An on-use effect's average (#99): its own "use:<token>" rows.
+        for token, value in pairs(it.effect and it.effect.tokens or {}) do
+            local key = "use:" .. token
+            if type(value) == "number" then into[key] = (into[key] or 0) + value end
+        end
     end
     return into
 end
@@ -83,13 +88,20 @@ local function statRows(cand, repl, profile)
             local list = isWeighted and weighted or others
             list[#list + 1] = token
         end
+        -- The use effect's average of that stat, when it's scored (weighted, not X).
+        local use = "use:" .. token
+        local ua, ub = repl[use], cand[use]
+        if ((ua and ua ~= 0) or (ub and ub ~= 0)) and type(w) == "number" and w ~= 0 then
+            weighted[#weighted + 1] = use
+        end
     end
     local ordered = {}
     for _, t in ipairs(weighted) do ordered[#ordered + 1] = t end
     for _, t in ipairs(others) do ordered[#ordered + 1] = t end
     local rows, more = {}, 0
-    for _, token in ipairs(ordered) do
-        local a, b = repl[token], cand[token]
+    for _, key in ipairs(ordered) do
+        local a, b = repl[key], cand[key]
+        local token = key:match("^use:(.+)$") or key
         if #rows >= View.MAX_ROWS then
             more = more + 1
         else
@@ -97,6 +109,7 @@ local function statRows(cand, repl, profile)
             local w = weightOf(profile, token)
             local level = "muted"
             local label = GG.ProfileView.StatLabel(token)
+            if key ~= token then label = L["Use: %s (average)"]:format(label) end
             if w == "X" then
                 label = L["%s (ignored)"]:format(label)
             elseif type(w) == "number" and w ~= 0 then

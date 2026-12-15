@@ -16,7 +16,15 @@
   (as Pawn does).
   - Enchants that would carry over are a future option, off by default.
 - **Effects:**
-  - An item with an equip, use or proc spell (`C_Item.GetItemSpell`) gets `EFFECT_NOT_SCORED`.
+  - **On-use stat effects are scored as their average over the cooldown** (#99): amount ×
+    duration ÷ cooldown of each stat, from `Data/ItemEffects.lua`, generated from WoWSims Forever's
+    item database (`Tools/gen_item_effects.py`). The item gets `EFFECT_ESTIMATED`
+    (`BASELINE_EFFECT_ESTIMATED` on a replaced item). It's the long-fight average: a short fight
+    gets more uses, and lining the effect up with cooldowns isn't modelled. Spell penetration is
+    left out (its value stops at the target's resistance), and so is the shared trinket lock-out.
+  - Any other equip, use or proc spell (`C_Item.GetItemSpell`) gets `EFFECT_NOT_SCORED`: procs,
+    stacking or per-cast effects (one hand-written exception, Zandalarian Hero Charm), and effects
+    that aren't a stat. An item with a modelled effect and another one gets both.
   - An item that belongs to a set gets `SET_BONUS_NOT_SCORED`.
   - "Zero supported stats" is not the same as "a modelled zero": an item whose supported score is 0 is
     flagged `NO_SUPPORTED_STATS`.
@@ -159,7 +167,7 @@ A remote baseline whose manifest differs is `maybeBehind` ([adr/0001](0001-sync-
 
 **Display versus protection.** Incomplete, stale, `fallback-current` or `maybeBehind` baselines may
 drive **labelled display estimates**. They can **never** make protection return `clear`. The same
-holds for `EFFECT_NOT_SCORED`, `SET_BONUS_NOT_SCORED` and `NO_SUPPORTED_STATS`: that recipient's
+holds for `EFFECT_NOT_SCORED`, `EFFECT_ESTIMATED`, `SET_BONUS_NOT_SCORED` and `NO_SUPPORTED_STATS`: that recipient's
 protection result is `unknown` (keep) unless the supported score alone is already an upgrade, which
 gives `protect`.
 
