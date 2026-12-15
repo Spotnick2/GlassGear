@@ -105,7 +105,7 @@ function Baselines.Hydrate(data, facts)
                 slots[slot] = { state = "occupied", itemID = f.itemID, equipLoc = f.equipLoc,
                     classID = f.classID, subclassID = f.subclassID, itemString = f.itemString,
                     item = s.item, tokens = f.tokens, unique = f.unique, setID = f.setID,
-                    hasSpell = f.hasSpell, unsupported = f.unsupported, reqLevel = f.reqLevel }
+                    hasSpell = f.hasSpell, effect = f.effect, unsupported = f.unsupported, reqLevel = f.reqLevel }
             else
                 slots[slot] = { state = "unknown" }
                 if f and f.itemID then missing[#missing + 1] = f.itemID end

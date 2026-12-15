@@ -84,6 +84,7 @@ function Compat.ItemFacts(link)
     facts.bindType = bindType
     facts.setID = (setID and setID > 0) and setID or nil
     facts.hasSpell = C_Item.GetItemSpell(link) ~= nil
+    facts.effect = GG.Data.Stats.Effect(itemID)   -- an on-use average (#99) or nil
     local cat, max = C_Item.GetItemUniqueness(link)
     if cat and cat > 0 then facts.unique = { key = "cat:" .. cat, max = max or 1 } end
     facts.tokens, facts.unsupported = GG.Data.Stats.FromItemStats(raw, facts)
@@ -285,8 +286,8 @@ local function slotFromFacts(f, link)
     return { state = "occupied", itemID = f.itemID, equipLoc = f.equipLoc,
         classID = f.classID, subclassID = f.subclassID,
         itemString = f.itemString, item = Compat.GearItemString(link), tokens = f.tokens,
-        unique = f.unique, setID = f.setID, hasSpell = f.hasSpell, unsupported = f.unsupported,
-        reqLevel = f.reqLevel }
+        unique = f.unique, setID = f.setID, hasSpell = f.hasSpell, effect = f.effect,
+        unsupported = f.unsupported, reqLevel = f.reqLevel }
 end
 
 local function slotFromLink(link, missing)

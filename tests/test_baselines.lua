@@ -304,6 +304,12 @@ eq(B.SameGear(snap, other), false, "another spec group is a different capture")
 local hyd, miss = B.Hydrate(snap, function(item) return { itemID = 1, ready = false } end)
 eq(miss[1], 1, "hydrate lists items still loading")
 eq(hyd.slots[3].state, "unknown", "...as unknown slots, never empty")
+-- #99: a saved trinket's on-use average travels into the hydrated slot.
+local useEffect = { tokens = { SpellDamage = 29 }, dur = 15, cd = 90 }
+hyd = B.Hydrate(snap, function(item)
+    return { itemID = 1, ready = true, equipLoc = "INVTYPE_SHOULDER", tokens = {}, hasSpell = true, effect = useEffect }
+end)
+eq(hyd.slots[3].effect, useEffect, "hydrate keeps the item's on-use effect")
 
 eq(#WoW.errors, 0, "no error reached the error handler" .. (WoW.errors[1] and (": " .. tostring(WoW.errors[1])) or ""))
 done("test_baselines")

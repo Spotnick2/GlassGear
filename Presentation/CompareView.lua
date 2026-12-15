@@ -38,11 +38,15 @@ local function signed(v)
     return (v > 0 and "+" or "") .. num(v)
 end
 
-local function sum(items, into)
+local function sum(items, into, profile)
     for _, it in ipairs(items) do
         for token, value in pairs(it.tokens or {}) do
             if type(value) == "number" then into[token] = (into[token] or 0) + value end
         end
+        -- Effects (#99): their own "use:<token>" and "equip:<token>" rows.
+        local use, equip = GG.Data.Stats.EffectParts(it.effect, profile)
+        for token, value in pairs(use) do into["use:" .. token] = (into["use:" .. token] or 0) + value end
+        for token, value in pairs(equip) do into["equip:" .. token] = (into["equip:" .. token] or 0) + value end
     end
     return into
 end
@@ -83,13 +87,23 @@ local function statRows(cand, repl, profile)
             local list = isWeighted and weighted or others
             list[#list + 1] = token
         end
+        -- An effect's part of that stat, when it's scored (weighted, not X).
+        for _, prefix in ipairs({ "equip:", "use:" }) do
+            local key = prefix .. token
+            local ea, eb = repl[key], cand[key]
+            if ((ea and ea ~= 0) or (eb and eb ~= 0)) and type(w) == "number" and w ~= 0 then
+                weighted[#weighted + 1] = key
+            end
+        end
     end
     local ordered = {}
     for _, t in ipairs(weighted) do ordered[#ordered + 1] = t end
     for _, t in ipairs(others) do ordered[#ordered + 1] = t end
     local rows, more = {}, 0
-    for _, token in ipairs(ordered) do
-        local a, b = repl[token], cand[token]
+    for _, key in ipairs(ordered) do
+        local a, b = repl[key], cand[key]
+        local prefix, token = key:match("^(%l+):(.+)$")
+        token = token or key
         if #rows >= View.MAX_ROWS then
             more = more + 1
         else
@@ -97,6 +111,8 @@ local function statRows(cand, repl, profile)
             local w = weightOf(profile, token)
             local level = "muted"
             local label = GG.ProfileView.StatLabel(token)
+            if prefix == "use" then label = L["Use: %s (average)"]:format(label)
+            elseif prefix == "equip" then label = L["%s (spells only)"]:format(label) end
             if w == "X" then
                 label = L["%s (ignored)"]:format(label)
             elseif type(w) == "number" and w ~= 0 then
@@ -139,8 +155,8 @@ function View.Build(result, data)
     for _, it in ipairs(candItems) do if it.tokens == nil then view.loading = true end end
     for _, it in ipairs(data.replaced or {}) do if it.tokens == nil then view.loading = true end end
     if not view.loading then
-        view.rows, view.moreRows = statRows(sum(candItems, {}),
-            view.compared and sum(data.replaced, {}) or nil, data.profile)
+        view.rows, view.moreRows = statRows(sum(candItems, {}, data.profile),
+            view.compared and sum(data.replaced, {}, data.profile) or nil, data.profile)
     end
 
     local s = result.score

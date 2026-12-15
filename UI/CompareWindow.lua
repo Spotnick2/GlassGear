@@ -41,7 +41,7 @@ local function itemData(itemString)
         GG.Compat.RequestItem(f.itemID)
     end
     return { name = GG.Compat.ItemName(itemString) or L["item %s"]:format(tostring(f and f.itemID or "?")),
-        tokens = ready and f.tokens or nil }
+        tokens = ready and f.tokens or nil, effect = ready and f.effect or nil }
 end
 
 local function resultFor(spec)

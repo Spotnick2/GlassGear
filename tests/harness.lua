@@ -82,7 +82,7 @@ end
 function H.loadPure()
     GlassGear = nil
     for _, f in ipairs({ "Core/Init.lua", "Core/Locale.lua", "Data/Stats.lua", "Data/Slots.lua", "Data/Classes.lua",
-        "Data/ItemSets.lua", "Engine/Score.lua", "Engine/SlotCompare.lua", "Engine/SetBonus.lua",
+        "Data/ItemSets.lua", "Data/ItemEffects.lua", "Engine/Score.lua", "Engine/SlotCompare.lua", "Engine/SetBonus.lua",
         "Engine/Evaluate.lua", "Engine/Policy.lua", "Engine/EntrySync.lua", "Engine/Codec.lua",
         "Profiles/PawnString.lua", "Profiles/Profiles.lua", "Item/ItemContext.lua",
         "Character/Spec.lua", "Character/Baselines.lua", "Presentation/TooltipView.lua",

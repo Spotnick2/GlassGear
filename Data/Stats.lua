@@ -190,4 +190,70 @@ function Stats.UnscoredTokens(profile, facts)
     return out
 end
 
+-- An item's effects that GetItemStats doesn't return (#99), from
+-- Data/ItemEffects.lua, or nil when it has none we model:
+--   tokens     = { [token] = amount * dur / cd }, the on-use average. Ratings
+--                become percent, as FromItemStats does. The long-fight
+--                average: a short fight gets more.
+--   spellUse   = the same for spell-only hit and crit
+--   spellEquip = { [token] = percent }, spell-only, always on while worn
+--   dur, cd, partial, classes (the item's class restriction, or nil)
+-- Read it through Stats.EffectParts: the spell-only parts depend on the profile.
+local effectCache = {}
+function Stats.Effect(itemID)
+    if itemID == nil then return nil end
+    local hit = effectCache[itemID]
+    if hit ~= nil then return hit or nil end
+    local row = GG.Data.ItemEffects and GG.Data.ItemEffects[itemID]
+    local out = false
+    if row then
+        local tokens, spellUse, spellEquip = {}, {}, {}
+        if row.cd and row.cd > 0 and row.dur and row.dur > 0 then
+            local share = math.min(row.dur, row.cd) / row.cd
+            for token, amount in pairs(row.stats or {}) do
+                if Stats.TOKENS[token] then
+                    tokens[token] = amount * share / (Stats.RATING_PER_PERCENT[token] or 1)
+                end
+            end
+            for token, percent in pairs(row.spellUse or {}) do spellUse[token] = percent * share end
+        end
+        for token, percent in pairs(row.spellEquip or {}) do spellEquip[token] = percent end
+        if next(tokens) or next(spellUse) or next(spellEquip) then
+            out = { tokens = tokens, spellUse = spellUse, spellEquip = spellEquip,
+                dur = row.dur, cd = row.cd, partial = row.partial == true, classes = row.classes }
+        end
+    end
+    effectCache[itemID] = out
+    return out or nil
+end
+
+-- A caster's weights: spell damage or healing counts, attack power doesn't.
+-- Their hit and crit weights are about spells; a hybrid's or a fighter's
+-- aren't, so spell-only hit and crit stay unscored there.
+local SPELL_WEIGHTS = { "SpellDamage", "Healing", "FireSpellDamage", "ShadowSpellDamage", "NatureSpellDamage",
+    "ArcaneSpellDamage", "FrostSpellDamage", "HolySpellDamage" }
+local function positive(weights, list)
+    for _, t in ipairs(list) do if (weights[t] or 0) > 0 then return true end end
+    return false
+end
+function Stats.IsCaster(profile)
+    local w = profile and profile.weights or {}
+    return positive(w, SPELL_WEIGHTS) and not positive(w, { "Ap", "Rap", "FeralAp" })
+end
+
+-- What an effect (Stats.Effect) gives under a profile: the on-use averages,
+-- what's always on, and whether part of it isn't scored.
+function Stats.EffectParts(effect, profile)
+    local use, equip = {}, {}
+    if not effect then return use, equip, false end
+    for token, v in pairs(effect.tokens or {}) do use[token] = v end
+    local spellUse, spellEquip = effect.spellUse or {}, effect.spellEquip or {}
+    if not Stats.IsCaster(profile) then
+        return use, equip, effect.partial == true or next(spellUse) ~= nil or next(spellEquip) ~= nil
+    end
+    for token, v in pairs(spellUse) do use[token] = (use[token] or 0) + v end
+    for token, v in pairs(spellEquip) do equip[token] = v end
+    return use, equip, effect.partial == true
+end
+
 return Stats

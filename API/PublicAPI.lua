@@ -350,18 +350,20 @@ local function ownedCheck(r, input, owned, companionsWithout, protection, charge
     local positions = GG.Owned.Positions(item.equipLoc, input.recipient and input.recipient.canDualWield)
     -- Worn items in the other positions that already beat the candidate take
     -- those positions (rings, trinkets, dual-wield weapons).
-    local wornBetter = 0
+    local wornBetter, wornSure = 0, 0      -- wornSure: without their on-use average (#99)
     if positions > 1 and input.profile then
-        local mine = GG.Engine.Score.Compute(item.tokens or {}, input.profile).score
+        local mine = GG.Engine.Score.Compute(item.tokens or {}, input.profile, item.effect).score
         for _, s in ipairs(GG.Data.Slots.FOR_EQUIP_LOC[item.equipLoc] or {}) do
             local b = input.baseline and input.baseline.slots and input.baseline.slots[s]
-            if b and b.state == "occupied" and b.tokens
-                and GG.Engine.Score.Compute(b.tokens, input.profile).score > mine then
-                wornBetter = wornBetter + 1
+            if b and b.state == "occupied" and b.tokens then
+                local worn = GG.Engine.Score.Compute(b.tokens, input.profile, b.effect)
+                if worn.score > mine then wornBetter = wornBetter + 1 end
+                if worn.score - math.max(0, worn.use or 0) > mine then wornSure = wornSure + 1 end
             end
         end
     end
-    return GG.Engine.Evaluate.ApplyOwned(r, results, positions, { candidate = item.itemString, wornBetter = wornBetter })
+    return GG.Engine.Evaluate.ApplyOwned(r, results, positions, { candidate = item.itemString,
+        wornBetter = wornBetter, wornSure = wornSure })
 end
 
 -- Returns response, rowDeps ([i] = { [itemID] = true }: what a pending row

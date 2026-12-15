@@ -105,6 +105,39 @@ eq(lv.loading, true, "a replaced item still loading: loading")
 eq(#lv.rows, 0, "...no stat rows (never zeros)")
 check(anyWarning(lv, "still loading"), "...and said")
 
+-- #99: an on-use trinket. Compat reads its effect; the view shows the
+-- average on its own row and says it's an estimate.
+WoW.items[18820] = { name = "Talisman of Ephemeral Power", equipLoc = "INVTYPE_TRINKET", classID = 4, subclassID = 0,
+    stats = {}, spell = "Ephemeral Power" }
+local tf = GG.Compat.ItemFacts(WoW.link(18820))
+check(tf.effect and math.abs(tf.effect.tokens.SpellDamage - 175 * 15 / 90) < 1e-9, "Compat: the item's on-use average")
+local tr = GG.API.Evaluate({ item = WoW.link(18820), scope = "current" }).results[1]
+check(H.has(tr.limitations, "EFFECT_ESTIMATED"), "the evaluation says the effect is estimated")
+local tv = CV.Build(tr, { specName = "Shadow", candidate = { name = "T", tokens = tf.tokens, effect = tf.effect },
+    replaced = {}, profile = GG.Profiles.Active(GG.store, GG.player.key, "PRIEST.SHADOW") })
+local useRow
+for _, row in ipairs(tv.rows) do if row.label == "Use: Spell Damage (average)" then useRow = row end end
+eq(useRow and useRow.candidate, "29.2", "a 'Use: Spell Damage (average)' row: 175 x 15/90")
+eq(useRow and useRow.level, "ok", "...weighted and better: green")
+check(anyWarning(tv, "average over the cooldown"), "...and the note says it's an average")
+
+-- Spell-only hit and crit (Eye of the Beast) have their own rows, for caster weights only.
+WoW.items[13968] = { name = "Eye of the Beast", equipLoc = "INVTYPE_TRINKET", classID = 4, subclassID = 0,
+    stats = {}, spell = "Eye of the Beast" }
+local ef = GG.Compat.ItemFacts(WoW.link(13968))
+local function eyeRows(weights)
+    local out = {}
+    local ev = CV.Build({ status = "upgrade", reasons = {}, limitations = {}, score = { candidate = 2, baseline = 1, delta = 1, pct = 1 } },
+        { specName = "S", candidate = { name = "E", tokens = ef.tokens, effect = ef.effect }, replaced = {},
+          profile = { name = "P", weights = weights } })
+    for _, row in ipairs(ev.rows) do out[row.label] = row.candidate end
+    return out
+end
+local caster = eyeRows({ SpellDamage = 1, HitRating = 9, CritRating = 12 })
+eq(caster["Crit % (spells only)"], "1", "a 'Crit % (spells only)' row: 1")
+check(caster["Use: Hit % (average)"] ~= nil, "a 'Use: Hit % (average)' row")
+eq(next(eyeRows({ Ap = 1, HitRating = 9, CritRating = 12 })), nil, "attack power weights: neither row")
+
 ------------------------------------------------------------
 -- The window.
 ------------------------------------------------------------

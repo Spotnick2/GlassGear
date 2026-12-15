@@ -284,5 +284,47 @@ eq(GG.Owned.scans - s0, 1, "two arrivals in one frame: one rebuild now")
 WoW.flush(1)
 eq(GG.Owned.scans - s0, 2, "...and the second coalesced into the next frame")
 
+------------------------------------------------------------
+-- #99: on-use effects on worn and candidate trinkets. Made-up effects,
+-- always up (duration = cooldown), so their average is their full amount.
+------------------------------------------------------------
+GG.Data.ItemEffects[990050] = { dur = 60, cd = 60, stats = { Intellect = 100 } }
+GG.Data.ItemEffects[990051] = { dur = 60, cd = 60, stats = { Intellect = 7 } }
+local function trinket(name, stats, extra) return item(name, "INVTYPE_TRINKET", 4, 0, stats, extra) end
+WoW.items[990050] = trinket("Big Use Trinket", {}, { spell = "Big" })
+WoW.items[990051] = trinket("Small Use Trinket", {}, { spell = "Small" })
+WoW.items[51] = trinket("Trinket Five", { [INT] = 5 })
+WoW.items[52] = trinket("Trinket Eight", { [INT] = 8 })
+WoW.items[53] = trinket("Trinket Ten", { [INT] = 10 })
+WoW.items[54] = trinket("Trinket Six", { [INT] = 6 })
+
+-- A worn trinket whose use effect beats everything takes its position, as the far
+-- better worn ring does: one better owned trinket is then enough to block.
+WoW.equipped[13], WoW.equipped[14] = 990050, 51
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 13, false)
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 14, false)
+WoW.bags[0][6] = { itemID = 53, isBound = true }
+bagsChanged()
+r = shadow(52)
+eq(r.status, "no_upgrade", "the worn use trinket (100 on average) keeps its position: the owned 10 blocks the 8")
+eq(r.ownedBetter and r.ownedBetter.itemID, 53, "...naming the owned trinket")
+check(has(r.limitations, "BASELINE_EFFECT_ESTIMATED") == false, "...it replaces the plain trinket, not the use one")
+
+-- A candidate whose value is its use effect: the worn trinkets (5, 6) are below
+-- its 7, so both positions are open and the owned 10 takes only one.
+WoW.equipped[13], WoW.equipped[14] = 51, 54
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 13, false)
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 14, false)
+bagsChanged()
+r = shadow(990051)
+eq(r.status, "upgrade", "a use trinket worth 7 still beats both worn ones, one owned better is not enough")
+eq(r.score and r.score.candidate, 7, "...scored at its average")
+check(has(r.limitations, "EFFECT_ESTIMATED"), "...said to be an estimate")
+WoW.bags[0][6] = nil
+WoW.equipped[13], WoW.equipped[14] = nil, nil
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 13, true)
+WoW.fire("PLAYER_EQUIPMENT_CHANGED", 14, true)
+bagsChanged()
+
 eq(#WoW.errors, 0, "no error reached the error handler" .. (WoW.errors[1] and (": " .. tostring(WoW.errors[1])) or ""))
 done("test_owned")
