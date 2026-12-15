@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-alpha4
 
 - **Hit and crit items are no longer overrated.** Items report hit, crit, haste, expertise, dodge,
   parry and block as rating points (14 for 1 % crit), while the weights from Pawn and WoWSims are
