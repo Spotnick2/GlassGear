@@ -128,8 +128,8 @@ and list the file in `GlassGear.toc` right after `Core\Locale.lua`. Keep each pl
 
 - **Tests:** `pwsh tests/run.ps1` (Lua 5.1 at `C:\Program Files (x86)\Lua\5.1`). It runs `luac -p`
   on every file, then every `tests/test_*.lua`.
-- **Deploy:** `pwsh Tools/deploy.ps1`, which copies the TOC's files and LibGlass from `..\LibGlass`
-  into `_forever_`.
+- **Deploy:** `pwsh Tools/deploy.ps1`, which copies the TOC's files and LibGlass, at the version
+  `.pkgmeta` pins, into `_forever_`. `-SiblingLibs` takes LibGlass from `..\LibGlass` instead.
 - **Public API** for other addons: [docs/API.md](https://github.com/Spotnick2/GlassGear/blob/main/docs/API.md).
 - **Design:**
   [PRD](https://github.com/Spotnick2/GlassGear/blob/main/docs/PRD.md),

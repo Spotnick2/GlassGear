@@ -60,11 +60,14 @@ The single global is `GlassGear`, and `GlassGear.API` is the public v1 contract
 
 ```
 pwsh tests/run.ps1          # luac -p on every file + tests/test_*.lua (Lua 5.1, WowTestKit)
-pwsh Tools/deploy.ps1       # -> _forever_\Interface\AddOns\GlassGear (+ LibGlass from ..\LibGlass)
+pwsh Tools/deploy.ps1       # -> _forever_\Interface\AddOns\GlassGear (+ LibGlass at its .pkgmeta pin)
+pwsh Tools/deploy.ps1 -SiblingLibs   # ...with ..\LibGlass as it is, to try local library work
 ```
 
-After deploying, the owner does `/reload` in game; a brand-new addon folder needs one full client
-restart. Deploy yourself after a change.
+A set `$env:LIBGLASS` wins over the pin. If the pin can't be resolved, nothing is deployed.
+
+After deploying, the owner does `/reload` in game, which loads a brand-new addon folder too. Deploy
+yourself after a change.
 
 ## Workflow
 
@@ -75,8 +78,26 @@ restart. Deploy yourself after a change.
   Never edit a sibling repo from this one.
 - Releases follow `References\Docs\RELEASING.md`.
 
+## At an Interface bump
+
+A new client build with the same Interface needs nothing here, unless an issue names an API it
+changed. No code or saved data records the build the addon was checked on. A new `## Interface:`
+is a full check:
+
+1. Update `16001` where it means the client (`git grep 16001`): the TOCs, `Tools/deploy.ps1`, the
+   package check and the tests.
+2. Check that every name the addon calls is in the newest dump, and move `build=` in
+   `tests/kit.pin` to a build of that Interface. Run the tests.
+3. In game, `/reload`: Bugsy (`/bugsy`, This session) shows nothing from `AddOns/GlassGear/`, and
+   `/gg diag` reports the running build.
+4. Re-run P1 to P11 of [docs/FOREVER-PROBE.md](docs/FOREVER-PROBE.md), and record each result with
+   its build.
+
 ## Releasing
 
+- **A release tag** (`vX.Y.Z`, not an alpha or beta) updates `README.md` and `README.curseforge.md`
+  in its prep PR, and the PR says that `README.curseforge.md` changed (`RELEASING.md` §3).
+  The next prep PR also starts tracking `README.curseforge.md` (`RELEASING.md` §1).
 - **CurseForge** project `1778699`; its packager builds a file from every pushed tag through the
   repo's webhook. No CurseForge key lives in the repo, and the packager never uploads from CI.
 - **Wago Addons** project `O67b5PN3`; the `wago` job uploads CI's zip for a tag (`WAGO_API_TOKEN`

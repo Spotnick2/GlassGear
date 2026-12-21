@@ -106,8 +106,9 @@ end
 
 function API.GetCapabilities()
     local alt = GG.Integrations.RosterProvider.DetectAltStable()
+    local _, build = GetBuildInfo()   -- the running client's, a string
     return U.deepCopy({
-        apiVersion = API.API_VERSION, build = GG.MEASURED_ON_BUILD, features = features(),
+        apiVersion = API.API_VERSION, build = build, features = features(),
         limits = API.LIMITS,
         unavailable = {
             -- English: other addons read these (the player's text is RosterProvider.Status).

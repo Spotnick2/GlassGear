@@ -28,6 +28,14 @@ check(caps.unavailable.alts:find("AltStable", 1, true) ~= nil, "reason names Alt
 caps.features.evaluate = false
 eq(api.GetCapabilities().features.evaluate, true, "returns are copies")
 
+-- The build is the running client's, in the API and in /gg (#82).
+WoW.clientBuild = "79999"
+eq(api.GetCapabilities().build, "79999", "build: the running client's, a string")
+eq(GG.Diagnostics.Lines()[1], "build 79999, API v1, schema 1", "/gg: the running build, no other")
+GG.readOnly = true
+eq(GG.Diagnostics.Lines()[1], "build 79999, API v1, schema 1 READ-ONLY (newer data)", "...read-only too")
+GG.readOnly = false
+
 -- Characters and specs.
 local chars = api.GetCharacters()
 eq(#chars, 1, "current character only")

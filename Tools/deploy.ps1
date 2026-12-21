@@ -3,6 +3,7 @@
 
     Usage:
         pwsh Tools/deploy.ps1
+        pwsh Tools/deploy.ps1 -SiblingLibs  # ...with ..\LibGlass as it is
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\Games\WoW\_forever_\Interface\AddOns"
         pwsh Tools/deploy.ps1 -Probe        # ...and GlassGearProbe (needs ../ForeverProbe)
         pwsh Tools/deploy.ps1 -ProbeOnly    # just GlassGearProbe (Glass Gear's deployed copy untouched)
@@ -12,9 +13,17 @@
     relative path. A file the TOC names that is missing, or differs in case from
     the TOC line, fails the deploy before anything is copied.
 
-    The embedded LibGlass-1.0 comes from the LibGlass checkout ($env:LIBGLASS,
-    else ..\LibGlass) through that library's own Tools\deploy.ps1, first. A
-    checkout off the .pkgmeta pin is a warning, not a failure.
+    The embedded LibGlass-1.0 is deployed at its .pkgmeta pin, what the release
+    ships, through that library's own Tools\deploy.ps1, first. The shared
+    Use-LibAt.ps1 makes a clean cached copy at the pin and prints its commit.
+    An $env:LIBGLASS already set wins (Use-LibAt.ps1 -Lib LibGlass -PR <n>
+    -Deploy). If the pin can't be resolved, nothing is deployed. -SiblingLibs
+    skips the pin, to try local library work: $env:LIBGLASS, else ..\LibGlass,
+    on whatever branch it is. A checkout off the pin is a warning, not a failure.
+
+    The probe goes through ForeverProbe's own deploy.ps1 -Module
+    ($env:FOREVERPROBE, else ..\ForeverProbe), which deploys the host first,
+    refuses a broken module, lints its globals and stamps its copied TOC.
 #>
 
 param(
@@ -22,7 +31,9 @@ param(
     # ...and GlassGearProbe (Tools\GlassGearProbe), a ForeverProbe module.
     [switch]$Probe,
     # Just GlassGearProbe.
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    # LibGlass from $env:LIBGLASS, else ..\LibGlass, not at its .pkgmeta pin.
+    [switch]$SiblingLibs
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,27 +48,20 @@ if (-not (Test-Path -LiteralPath $AddOnsPath)) {
 
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
 
-# GlassGearProbe is a ForeverProbe module: the host goes first, and a refusal
-# leaves the probe as it was (ForeverProbe docs/GUIDE.md, section 6).
+# GlassGearProbe is a ForeverProbe module: the host's own deploy checks both,
+# and a refusal copies nothing (ForeverProbe docs/GUIDE.md, section 6).
 function Deploy-Probe {
-    if (-not (Test-Path -LiteralPath (Join-Path $ForeverProbe "Tools\deploy.ps1"))) {
+    $hostDeploy = Join-Path $ForeverProbe "Tools\deploy.ps1"
+    if (-not (Test-Path -LiteralPath $hostDeploy)) {
         throw "ForeverProbe checkout not found at $ForeverProbe (or set `$env:FOREVERPROBE)"
     }
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath
-    if ($LASTEXITCODE -ne 0) { throw "ForeverProbe deploy refused; GlassGearProbe was not touched" }
-    $dest = Join-Path $AddOnsPath "GlassGearProbe"
-    Write-Host "Deploying GlassGearProbe -> $dest" -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    $files = @(Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Tools\GlassGearProbe") -File -Include *.toc, *.lua -Recurse)
-    foreach ($f in $files) {
-        Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $dest $f.Name) -Force
-        Write-Host "  $($f.Name)"
+    # A checkout from before ForeverProbe#47 has no -Module: PowerShell would put
+    # the argument in $args, deploy only the host and exit 0.
+    if (-not (Get-Command -Name $hostDeploy).Parameters.ContainsKey("Module")) {
+        throw "ForeverProbe at $ForeverProbe has no deploy.ps1 -Module (ForeverProbe#47): update that checkout"
     }
-    $keep = $files | ForEach-Object Name
-    Get-ChildItem -LiteralPath $dest -File | Where-Object { $keep -notcontains $_.Name } | ForEach-Object {
-        Write-Host "  removing stale $($_.Name)" -ForegroundColor DarkYellow
-        Remove-Item -LiteralPath $_.FullName -Force
-    }
+    & pwsh -NoProfile -File $hostDeploy -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\GlassGearProbe")
+    if ($LASTEXITCODE -ne 0) { throw "probe deploy refused; GlassGearProbe was not touched" }
     Write-Host "  in game: /reload, then /fp steps gg stats" -ForegroundColor Yellow
 }
 
@@ -95,7 +99,28 @@ if ($missing.Count -gt 0) {
     throw "GlassGear.toc names files that are missing or differ in case:`n  " + ($missing -join "`n  ")
 }
 
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+# The library at its .pkgmeta pin. Use-LibAt.ps1 -PassThru returns the path (a
+# variable already set is kept and returned as it is) and sets nothing here. No
+# path back stops the deploy: never a silent sibling.
+if ($SiblingLibs) {
+    $LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
+} else {
+    $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
+    Write-Host "LibGlass at its .pkgmeta pin (-SiblingLibs for the sibling checkout):" -ForegroundColor Cyan
+    $libs = $null
+    try {
+        $global:LASTEXITCODE = 0
+        $libs = & $useLibAt -Repo $RepoRoot -Pin -KeepSet -PassThru |
+            Where-Object { $_ -is [Collections.IDictionary] } | Select-Object -Last 1
+        if ($LASTEXITCODE -ne 0) { $libs = $null }
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+    }
+    if (-not ($libs -and $libs["LIBGLASS"])) {
+        throw "LibGlass's pin could not be resolved by $useLibAt; nothing was deployed (-SiblingLibs deploys the sibling checkout)."
+    }
+    $LibGlass = $libs["LIBGLASS"]
+}
 if (-not (Test-Path -LiteralPath (Join-Path $LibGlass "Tools\deploy.ps1"))) {
     throw "LibGlass checkout not found at $LibGlass (clone github.com/Spotnick2/LibGlass there, or set `$env:LIBGLASS)."
 }
@@ -141,5 +166,5 @@ Write-Host "Done." -ForegroundColor Green
 Write-Host ""
 Write-Host "In-game:" -ForegroundColor Yellow
 Write-Host "  /console scriptErrors 1   (errors are OFF by default on this client)"
-Write-Host "  /reload (a new addon folder no longer needs a restart: porting guide, owner 2026-10-09)"
+Write-Host "  /reload"
 Write-Host "  /gg"

@@ -19,9 +19,8 @@ function Diagnostics.Lines()
     local lines = {}
     local function add(s) lines[#lines + 1] = s end
     local _, build = GetBuildInfo()
-    add((GG.readOnly and L["build %s (measured on %s), API v%d, schema %d READ-ONLY (newer data)"]
-        or L["build %s (measured on %s), API v%d, schema %d"]):format(tostring(build),
-        GG.MEASURED_ON_BUILD, GG.API.API_VERSION, GG.SCHEMA))
+    add((GG.readOnly and L["build %s, API v%d, schema %d READ-ONLY (newer data)"]
+        or L["build %s, API v%d, schema %d"]):format(tostring(build), GG.API.API_VERSION, GG.SCHEMA))
     if GG.player then
         add(L["%s, %s level %d"]:format(tostring(GG.player.name), tostring(GG.player.class), GG.player.level or 0))
         if GG.currentSpec then

@@ -1,5 +1,5 @@
 ------------------------------------------------------------
--- Init.lua - the one global namespace and build facts.
+-- Init.lua - the one global namespace, its constants and small helpers.
 -- Every other file starts with `local GG = GlassGear`.
 ------------------------------------------------------------
 
@@ -7,10 +7,6 @@ GlassGear = GlassGear or {}
 local GG = GlassGear
 
 GG.NAME = "GlassGear"
--- The client build these files were checked against (API dump
--- References/Forever/api/forever-api-1.60.1.70888.md). Runtime behaviour is
--- unverified until docs/FOREVER-PROBE.md's checks pass.
-GG.MEASURED_ON_BUILD = "70888"
 GG.SCHEMA = 1
 
 -- Sub-namespaces, filled by later files in TOC order.

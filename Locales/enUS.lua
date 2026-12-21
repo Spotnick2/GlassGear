@@ -289,8 +289,8 @@ return {
     "%d more unweighted stats not shown",
     "The saved %s gear is over 14 days old",
     -- UI/Diagnostics.lua
-    "build %s (measured on %s), API v%d, schema %d READ-ONLY (newer data)",
-    "build %s (measured on %s), API v%d, schema %d",
+    "build %s, API v%d, schema %d READ-ONLY (newer data)",
+    "build %s, API v%d, schema %d",
     "%s, %s level %d",
     "current spec: %s",
     "current spec: unknown (%s) - map it in /gg options, or /gg spec <group> <key>",

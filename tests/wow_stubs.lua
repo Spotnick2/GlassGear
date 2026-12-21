@@ -35,7 +35,8 @@ UISpecialFrames = {}      -- Blizzard's Escape list (addons append entries to it
 -- is cleared by WoW.reset before this runs.
 local function reset()
     WoW.now = 1000        -- GetTime(); the tests' times are relative to it
-    WoW.epoch = 1793500000
+    WoW.epoch = 1793500000   -- time(), the kit's
+    WoW.clientBuild = "70888"   -- GetBuildInfo's build number
     WoW.globalWrites = {}
     WoW.errors = {}       -- errors caught by xpcall (geterrorhandler)
     WoW.itemRequests = {}
@@ -185,16 +186,6 @@ function Methods.ClearFocus(eb)
 end
 function Methods.HasFocus(eb) return WoW.focus == eb end
 
--- WowTestKit #87: a click on a CheckButton toggles its checked state before
--- its OnClick runs, which reads the new state (Blizzard_GlueXML/Mainline/
--- CinematicsMenu.lua:276, wow-ui-source forever 70959). The core's Click
--- doesn't toggle; the options tests click check and radio buttons.
-function Methods.Click(b, button, down)
-    if b._disabled then return end
-    if b._type == "CheckButton" then b._checked = not b._checked end
-    WoW.click(b, button, down)
-end
-
 -- Frame (SimpleFrameAPI): moving is the player's drag; nothing moves here.
 function Methods.SetMovable(f, v) f._movable = v end
 function Methods.StartMoving(f) f._moving = true end
@@ -203,8 +194,7 @@ function Methods.StopMovingOrSizing(f) f._moving = false end
 ------------------------------------------------------------
 -- API surface (dump line numbers in comments)
 ------------------------------------------------------------
-function time() return WoW.epoch end
-function GetBuildInfo() return "1.60.1", "70888", "Nov  9 2026", 16001 end    -- 4726
+function GetBuildInfo() return "1.60.1", WoW.clientBuild, "Nov  9 2026", 16001 end    -- 4726
 function geterrorhandler() return function(e) WoW.errors[#WoW.errors + 1] = e end end
 
 function UnitName(u) if u == "player" then return WoW.player.name end end

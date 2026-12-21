@@ -93,6 +93,17 @@ local again = assert(GG.Profiles.ImportPawn(GG.store, GG.player.key, "PRIEST.SHA
 check(again.id ~= tomb.id, "a tombstoned id is not reused")
 eq(GG.API.GetProfile(GG.player.key, "PRIEST.SHADOW").name, "Third", "the new profile is active")
 
+-- Another client build: nothing at login says so (#82). The chat is read once,
+-- after the login and every event the addon registered.
+WoW.reset()
+GlassGear, GlassGearDB, GlassGearChar = nil, nil, nil
+WoW.clientBuild = "79999"
+WoW.loadAddon()
+WoW.fireAllRegistered()
+WoW.flush()
+eq(GlassGear.API.IsReady(), true, "a login on another build is ready")
+eq(WoW.chatText():lower():find("build", 1, true), nil, "...and prints nothing about the build")
+
 -- A newer SavedVariables schema is left untouched: read-only session.
 WoW.reset()
 GlassGear, GlassGearDB, GlassGearChar = nil, nil, nil
