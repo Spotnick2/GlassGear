@@ -6,8 +6,8 @@ package-as: GlassGear
 enable-nolib-creation: no
 
 # LibGlass-1.0, pinned to a release tag. Never committed (.gitignore): the
-# packager fetches it, and Tools/deploy.ps1 copies the ../LibGlass checkout
-# for a dev build.
+# packager fetches it, and Tools/deploy.ps1 deploys a dev build with this same
+# pin (-SiblingLibs: the ../LibGlass checkout).
 externals:
   Libs/LibGlass-1.0:
     url: https://github.com/Spotnick2/LibGlass

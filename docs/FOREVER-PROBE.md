@@ -8,12 +8,13 @@ needs to find out, and records the result here with the build once it is run.
 - **How:** one ForeverProbe module, `Tools/GlassGearProbe` (`/fp gg`), with one `Probe:Steps`
   procedure per check. This follows `References/Docs/PROBES.md` and
   `ForeverProbe/docs/GUIDE.md` §3 (steps) and §4 (facts). Deploy with
-  `pwsh Tools/deploy.ps1 -Probe`.
+  `pwsh Tools/deploy.ps1 -Probe`: ForeverProbe's own `deploy.ps1 -Module` checks, lints and copies
+  the module, and stamps the copied TOC with `## X-FP-Commit`.
 - **Reading results:** after the owner's `/reload`, read `GlassGearProbe.lua` and
   `ForeverProbe.lua` (`steps.records`) from SavedVariables. Never ask for a paste.
 - **Screenshots:** take them freely for anything visual, then remove them with
-  `ForeverProbe/Tools/screenshots.ps1 -Remove`.
-- **Before measuring:** check `PORTING-TBC-TO-FOREVER.md`, the 70532 dump and `/fp facts`.
+  `ForeverProbe/Tools/screenshots.ps1 -Module GlassGearProbe -Remove`.
+- **Before measuring:** check `PORTING-TBC-TO-FOREVER.md`, the newest dump and `/fp facts`.
   Per-client measurements are facts (`ForeverProbe:DefineFact`). Anything that depends on the
   character or its gear is a log line.
 - **The module:** `Tools/GlassGearProbe`, born with P4 (GG-103). Deploy it alone with
@@ -44,14 +45,15 @@ needs to find out, and records the result here with the build once it is run.
 | P20 | Baganator markers | GG-401 | `gg baganator` | queued |
 
 Status "narrowed": part of the check is already measured elsewhere (sweep below); what remains is
-a re-confirm on 70532 plus the open questions.
+its open questions.
 
 ## Already measured by other addons (sweep of 2026-11-02)
 
 Other repos' probes, the porting guide and the beta probe logs
 (`_classic_beta_\WTF\Account\50284074#1|#12\SavedVariables\*Probe.lua`, called SV1 / SV12
-below) already answer part of the checks. A fact holds for the build it names: **none of them is
-on 70532**, so each check keeps a short re-confirm on the launch build, without the full procedure.
+below) already answer part of the checks. Each fact names the build it was measured on. It holds on
+a later build with the same Interface, unless that build's API diff changed what it measures; an
+Interface bump re-runs P1 to P11 (`AGENTS.md`, "At an Interface bump").
 ForeverProbe's cached `facts` table holds nothing on these topics. Shatter and GlassPearls measured
 none of them (their rows read "not measured").
 
@@ -79,7 +81,7 @@ none of them (their rows read "not measured").
 and Arcane damage are scored; the four unsampled schools keep their "not scored" warning (FORMATS.md); bag hooks cover the `ContainerFrame1..N` globals too; the atlas
 check prefers `C_Texture.GetAtlasExists` (porting guide :1609); no restart for a new folder.
 
-**Still to measure on 70532:** P2 after buying dual spec, and whether points per tree can be read;
+**Still to measure:** P2 after buying dual spec, and whether points per tree can be read;
 P3 the slot and roll APIs; P4 healing-only, mp5, hit/crit, suffix and enchanted links, trimmed
 strings; P5 other realm, account-bound items between accounts; P6 every surface but
 `SetHyperlink`, the TooltipData fields, `RefreshData`, the owner; P7 left/right Ctrl, focus while
@@ -90,14 +92,14 @@ everything; P12 the atlas and the replacement addons; P13 `OpenToCategory` and t
 
 ## P1: The addon loads cleanly and `/gg diag` reports
 
-- **Question.** Does Glass Gear load on 70532 without Lua errors? Does `/gg diag` show the build,
+- **Question.** Does Glass Gear load without Lua errors? Does `/gg diag` show the running build,
   `API_VERSION`, the current spec mapping, the dependencies detected (AltStable, GlassUI, LibGlass
   MINOR) and the capabilities reported as unavailable?
 - **Why.** M0 claims a loadable scaffold. Only the client proves it.
 - **Steps**
   1. `/console scriptErrors 1`, then `/reload` (a new addon folder needs no restart: porting guide :2276-2286).
   2. `run`: call the diag function and log its lines.
-  3. `ask`: "Any Lua error on load?"
+  3. `ask`: "Open `/bugsy`, This session: any error from Glass Gear?"
   4. `screenshot` of `/gg diag`.
   5. Repeat with AltStable disabled and with GlassUI disabled: the capabilities must show as
      unavailable, with no errors.

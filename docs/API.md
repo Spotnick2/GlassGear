@@ -38,7 +38,7 @@ end
 
 | Method | Returns | M0 |
 |---|---|---|
-| `GetCapabilities()` | `{apiVersion, build, features = {evaluate, evaluateBatch, assessProtection, alts, sync, frameBudget, resultCache, ...}, limits = {perFrame, jobs, requests, cache, ...}, unavailable = {[feature] = reason}}` | yes |
+| `GetCapabilities()` | `{apiVersion, build, features = {evaluate, evaluateBatch, assessProtection, alts, sync, frameBudget, resultCache, ...}, limits = {perFrame, jobs, requests, cache, ...}, unavailable = {[feature] = reason}}`. `build` is the running client's build number, a string (`GetBuildInfo()`'s second return) | yes |
 | `IsReady()` | boolean | yes |
 | `GetCharacters()` | list of `{key, guid, name, realm, faction, class, level, provenance, current, hidden, account, provenanceVia}`: the current character first, then the player's own others from AltStable (GG-201; `provenance` `self` or `own-account`, never `third-party`). The current character only without AltStable AS-001 + AS-003 (`features.roster`). `realm` is nil when unknown: Forever hides it since 2026-11-20 (#88) | yes (local) |
 | `GetSpecs(charKey)` | list of `{key, name, current, hasProfile}` in tree order, for the current character or an own alt (an alt's `current` is always false: its spec isn't known). `key` is the stable identifier; `name` is for display, in the client's language (GG-403) | yes |

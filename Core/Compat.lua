@@ -1,6 +1,6 @@
 ------------------------------------------------------------
 -- Core/Compat.lua - the only file that calls item/character game APIs.
--- Every name is in the 1.60.1.70888 dump; the behaviour (return shapes on a
+-- Every name was checked in the 1.60.1.70888 dump; the behaviour (return shapes on a
 -- cache miss, stat keys) is probed by docs/FOREVER-PROBE.md before it is
 -- trusted. A missing API returns nil, "unavailable".
 ------------------------------------------------------------
