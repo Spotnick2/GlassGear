@@ -268,6 +268,8 @@ local p = api.AssessProtection({ bag = 0, slot = 3 }, { noWeights = "ignore" }) 
   (`stale = true`), and `EvaluationInvalidated` (`freshness`) follows.
 - Answers that may change on their own are never cached: anything `pending`, `OVERLOADED`,
   `ITEM_QUEUE_FULL`, `ITEM_DATA_UNAVAILABLE`, `NOT_READY` or `NO_ITEM`.
+- **`NOT_READY` also answers a call made from inside Glass Gear's own item query:** an addon that
+  hooks `C_Item.GetItemInfo` runs there. Ask again later (#106).
 - **Nothing scans the roster on a tooltip redraw** (measured: `test_api_runtime`).
 - Protection always re-reads the instance's bind state, GUID and expiry.
 

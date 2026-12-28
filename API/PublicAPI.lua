@@ -789,7 +789,8 @@ function API.Evaluate(request)
     if type(request) ~= "table" then error("GlassGear.API.Evaluate: request table required", 2) end
     state.nextId = state.nextId + 1
     local id = state.nextId
-    if not state.ready then
+    -- Not from inside our own item query either (#106, Compat.Asking).
+    if not state.ready or GG.Compat.Asking() then
         return { requestId = id, status = "unknown", results = { { status = "unknown", reasons = { "NOT_READY" } } } }
     end
     local targets, why = targetsFor(request)
@@ -1015,7 +1016,7 @@ API.PROTECTION_RETRY = 60    -- seconds an item whose load gave up stays unknown
 
 local function assess(itemRef, opts)
     opts = type(opts) == "table" and opts or {}
-    if not state.ready then return verdictOf("unknown", { "NOT_READY" }) end
+    if not state.ready or GG.Compat.Asking() then return verdictOf("unknown", { "NOT_READY" }) end
     -- One scope: the tracked specs. Anything else is refused, never narrowed.
     if opts.scope ~= nil and opts.scope ~= "tracked" then return verdictOf("unsupported", { "SCOPE_UNSUPPORTED" }) end
     -- A baseline a previous answer depended on went stale meanwhile: the

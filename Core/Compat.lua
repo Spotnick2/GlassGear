@@ -13,6 +13,29 @@ GG.Compat = Compat
 Compat.USE_KNOWN_SKILLS = false
 Compat.ARMOR_SPELLS = { [1] = 9078, [2] = 9077, [3] = 8737, [4] = 750, [6] = 9116 }
 
+-- Our item queries (#106). Another addon may hook C_Item.GetItemInfo and build
+-- a hidden tooltip for each item it first sees: that runs our tooltip post-call
+-- (and other addons' calls to the API) inside our own query. Nothing is
+-- evaluated there: it would query more items, each a level deeper, up to the
+-- client's "C stack overflow". A query an error cut short ends with its frame.
+local asking
+
+local function answered(outer, ...)
+    asking = outer
+    return ...
+end
+
+local function query(fn)
+    return function(...)
+        local outer = asking
+        asking = GetTime()
+        return answered(outer, fn(...))
+    end
+end
+
+-- Is the game answering an item query of ours right now?
+function Compat.Asking() return asking ~= nil and asking == GetTime() end
+
 -- "item:..." payload of a link, or the input when it is already a string.
 function Compat.ItemString(link)
     if type(link) ~= "string" then return nil end
@@ -55,21 +78,21 @@ end
 -- client's stats include enchants at all is probe P4.
 -- Is an item's data usable, by the same test as ItemFacts' `ready`: its info
 -- and its stats both answer (the name can arrive before the stats).
-function Compat.ItemLoaded(itemID)
+Compat.ItemLoaded = query(function(itemID)
     if C_Item.GetItemInfo(itemID) == nil then return false end
     return type(C_Item.GetItemStats("item:" .. itemID)) == "table"
-end
+end)
 
 -- An item's name from a link or item string, or nil while its data loads.
-function Compat.ItemName(item)
+Compat.ItemName = query(function(item)
     if type(item) ~= "string" then return nil end
     local n = item:match("%[(.-)%]")
     if n then return n end
     local ok, name = pcall(C_Item.GetItemInfo, item)
     return ok and name or nil
-end
+end)
 
-function Compat.ItemFacts(link)
+Compat.ItemFacts = query(function(link)
     if type(link) ~= "string" then return nil, "no-link" end
     local itemID, _, _, equipLoc, _, classID, subclassID = C_Item.GetItemInfoInstant(link)
     if not itemID then return nil, "unknown-item" end
@@ -89,7 +112,7 @@ function Compat.ItemFacts(link)
     if cat and cat > 0 then facts.unique = { key = "cat:" .. cat, max = max or 1 } end
     facts.tokens, facts.unsupported = GG.Data.Stats.FromItemStats(raw, facts)
     return facts
-end
+end)
 
 -- Tooltip helpers (GG-107). The equip location from the instant cache only.
 function Compat.EquipLoc(itemID)
@@ -127,9 +150,9 @@ function Compat.RollLink(rollID)
 end
 
 -- The item's bind type (1 = on pickup, 2 = on equip, ...), nil on a cache miss.
-function Compat.BindType(link)
+Compat.BindType = query(function(link)
     return (select(14, C_Item.GetItemInfo(link)))
-end
+end)
 
 -- Reveal inputs (GG-110). modifier = "CTRL" | "ALT" | anything else (none).
 function Compat.ModifierDown(modifier)

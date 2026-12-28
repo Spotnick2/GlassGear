@@ -87,6 +87,9 @@ end
 local function onItemTooltip(tooltip, data)
     if not tooltip or type(data) ~= "table" or not GG.API.IsReady() then return end
     if tooltip.IsForbidden and tooltip:IsForbidden() then return end
+    -- Built by another addon while the game answers our own query: never one
+    -- the player looks at (#106).
+    if GG.Compat.Asking() then return end
     shown[tooltip] = nil
     if isComparison(tooltip) then return end
     local itemID = tonumber(data.id)
