@@ -17,24 +17,26 @@ Compat.ARMOR_SPELLS = { [1] = 9078, [2] = 9077, [3] = 8737, [4] = 750, [6] = 911
 -- a hidden tooltip for each item it first sees: that runs our tooltip post-call
 -- (and other addons' calls to the API) inside our own query. Nothing is
 -- evaluated there: it would query more items, each a level deeper, up to the
--- client's "C stack overflow". A query an error cut short ends with its frame.
-local asking
+-- client's "C stack overflow". The mark goes when the query fails too: the
+-- rest of the frame (other bag buttons, a tooltip) must still get answers.
+local asking = false
 
-local function answered(outer, ...)
+local function answered(outer, ok, ...)
     asking = outer
+    if not ok then error((...), 0) end
     return ...
 end
 
 local function query(fn)
     return function(...)
         local outer = asking
-        asking = GetTime()
-        return answered(outer, fn(...))
+        asking = true
+        return answered(outer, pcall(fn, ...))
     end
 end
 
 -- Is the game answering an item query of ours right now?
-function Compat.Asking() return asking ~= nil and asking == GetTime() end
+function Compat.Asking() return asking end
 
 -- "item:..." payload of a link, or the input when it is already a string.
 function Compat.ItemString(link)

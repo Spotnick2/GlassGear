@@ -38,6 +38,8 @@ C_Item.GetItemInfo = function(item, ...)
         depth = depth + 1
         deepest = math.max(deepest, depth)
         local tip = WoW.newTooltip("OtherAddonScanner")
+        tip.hooks = 0
+        function tip:HookScript() self.hooks = self.hooks + 1 end
         hidden[#hidden + 1] = tip
         WoW.showItem(tip, { type = 0, id = id, hyperlink = "item:" .. id })
         if inside then inside(id) end
@@ -52,9 +54,10 @@ local api = GG.API
 check(#hidden >= 30, "(the other addon built a tooltip for each bag item: " .. #hidden .. ")")
 eq(GG.Owned.scans, 1, "login: one bag scan, whatever is built meanwhile")
 eq(deepest, 1, "...no tooltip of ours nests another")
-local rows = 0
-for _, t in ipairs(hidden) do rows = rows + #t.lines - 1 end
+local rows, hooks = 0, 0
+for _, t in ipairs(hidden) do rows, hooks = rows + #t.lines - 1, hooks + t.hooks end
 eq(rows, 0, "a tooltip built during our query gets no rows")
+eq(hooks, 0, "...and isn't followed as an open one (the reveal key, GG-123)")
 eq(#GG.Owned.Items(), 30, "the bag index is whole")
 
 SlashCmdList.GLASSGEAR("spec 1 PRIEST.SHADOW")
@@ -101,13 +104,14 @@ for name, call in pairs({
     eq(GG.Compat.Asking(), false, name .. ": and no longer after it")
 end
 
--- An error in the query can't leave the addon mute: the mark lasts its frame.
+-- A failed query doesn't leave the addon mute, not even for its own frame:
+-- the next bag buttons still get their answers.
 forget()
 inside = function() error("other addon") end
-check(not pcall(GG.Compat.ItemFacts, "item:104"), "(the query failed)")
+local ok, err = pcall(GG.Compat.ItemFacts, "item:104")
+check(not ok and tostring(err):find("other addon", 1, true) ~= nil, "a query's error is still raised, with its message")
 inside = nil
-WoW.now = WoW.now + 1
-eq(GG.Compat.Asking(), false, "a failed query is over by the next frame")
+eq(GG.Compat.Asking(), false, "a failed query is over at once, in the same frame")
 eq(api.Evaluate({ item = "item:124", scope = "current" }).results[1].status, "upgrade", "...and answers go on")
 
 done("test_nested_queries")
