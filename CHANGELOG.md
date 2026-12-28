@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.0-alpha5
 
 - **No more "C stack overflow" at login** beside an addon that reads each new item through a hidden
   tooltip, LootReserve for one. Glass Gear scored those tooltips too, and each one started its bag
