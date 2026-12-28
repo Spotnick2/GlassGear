@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **No more "C stack overflow" at login** beside an addon that reads each new item through a hidden
+  tooltip, LootReserve for one. Glass Gear scored those tooltips too, and each one started its bag
+  scan again inside the first (#106).
+
 ## v0.1.0-alpha4
 
 - **Hit and crit items are no longer overrated.** Items report hit, crit, haste, expertise, dodge,
