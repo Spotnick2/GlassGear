@@ -25,6 +25,8 @@ Unlike the exporter:
   main hand's weight, two to five times too high for a dual wielder;
 - another negative weight is left out: it is a penalty of the measured build
   (Shadow's haste), not one to hand to every character of the spec;
+- resistances are left out (RESISTANCES): their weight is that of the one boss the
+  preset was measured on (the bears' fire resistance, on Umbrinoth);
 - a hit weight measured past the hit cap (PAST_HIT_CAP) is left out and listed
   as missing, so an item with hit says "Not scored: HitRating".
 
@@ -70,7 +72,7 @@ CONVERSION = ["ui/features/import-export/exporters/pawn_ep.ts",
 SPECS = {
     "DRUID.BALANCE": ("druid/balance", "DefaultEpWeights", None),
     "DRUID.FERAL_CAT": ("druid/feralcat", "DefaultEpWeights", ("CatEp", "../feral_ep", "druid/feral_ep.ts")),
-    "DRUID.FERAL_TANK": ("druid/feralbear", "DefaultEpWeights", ("BearEp", "./ep", "druid/feralbear/ep.ts")),
+    "DRUID.FERAL_TANK": ("druid/feralbear", "DefensiveEpWeights", ("DefensiveEp", "./ep", "druid/feralbear/ep.ts")),
     "HUNTER.BEAST_MASTERY": ("hunter/dps", "TurretEpWeights", None),
     "HUNTER.MARKSMANSHIP": ("hunter/dps", "TurretEpWeights", None),
     "HUNTER.SURVIVAL": ("hunter/dps", "TurretNoPetEpWeights", None),
@@ -118,12 +120,13 @@ TOKEN = {
     "StatDefenseRating": "DefenseRating", "StatDodgeRating": "DodgeRating",
     "StatParryRating": "ParryRating", "StatBlockRating": "BlockRating", "StatBlockValue": "BlockValue",
     "StatArmor": "Armor",
-    "StatArcaneResistance": "ArcaneResist", "StatFireResistance": "FireResist",
-    "StatFrostResistance": "FrostResist", "StatNatureResistance": "NatureResist",
-    "StatShadowResistance": "ShadowResist",
     "PseudoStatMainHandDps": "MeleeDps", "PseudoStatOffHandDps": "OffHandDps",
     "PseudoStatRangedDps": "RangedDps",
 }
+
+# Left out on purpose, though Glass Gear scores them: see the docstring.
+RESISTANCES = {"StatArcaneResistance", "StatFireResistance", "StatFrostResistance",
+               "StatNatureResistance", "StatShadowResistance"}
 
 # Weights Glass Gear has no scored token for. A stat in neither table stops the run.
 DROPPED = {
@@ -132,7 +135,7 @@ DROPPED = {
     "PseudoStatOffHandAverageHit", "PseudoStatOffHandWeaponSpeed",
     "PseudoStatMainHandWeaponSpeed", "PseudoStatRangedAttacksPerSecond",
     "PseudoStatMainHandWeaponSkill", "PseudoStatFeralCombatSkill",
-    "PseudoStatSchoolHitPercentHoly", "PseudoStatRangedHitPercent",
+    "PseudoStatSchoolHitPercentHoly", "PseudoStatSchoolHitPercentNature", "PseudoStatRangedHitPercent",
 }
 
 # Average hit -> the DPS token it is folded into, and the weapon speed assumed:
@@ -192,14 +195,21 @@ def constants(text):
 
 
 def number(text, mechanics):
-    """A literal, or a literal times a Mechanics constant."""
-    value = 1.0
-    for factor in text.split("*"):
-        factor = factor.strip()
-        if factor.startswith("Mechanics."):
-            value *= mechanics[factor[len("Mechanics."):]]
+    """Literals and mechanics constants, multiplied or divided; anything else stops the run."""
+    value, op = 1.0, "*"
+    for part in re.split(r"([*/])", text):
+        part = part.strip()
+        if part in ("*", "/"):
+            op = part
+            continue
+        name = part[len("Mechanics."):] if part.startswith("Mechanics.") else part
+        if name in mechanics:
+            factor = mechanics[name]
+        elif re.fullmatch(r"-?\d+(?:\.\d+)?", part):
+            factor = float(part)
         else:
-            value *= float(factor)
+            sys.exit(f"can't read this weight, the presets' format changed: {text}")
+        value = value * factor if op == "*" else value / factor
     return value
 
 
@@ -242,6 +252,8 @@ def convert(key, raw, ratings):
             add(token, value * ratings.get(token, 1))
             if token == "Rap":
                 add("Ap", value)
+        elif stat in RESISTANCES:
+            print(f"  {key}: {stat} {value:.3f} left out (resistance)")
         elif stat not in DROPPED:
             sys.exit(f"{key}: {stat} is in neither TOKEN nor DROPPED")
     if out.get("OffHandDps"):
