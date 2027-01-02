@@ -36,9 +36,13 @@ target without resistance).
 
 Usage:
     python -I Tools/gen_default_weights.py                    the release the data file names
-    python -I Tools/gen_default_weights.py --release latest   the newest release (or vX.Y.Z)
+    python -I Tools/gen_default_weights.py --release latest   the newest release (or vX.Y.Z, no older than the file's)
     python -I Tools/gen_default_weights.py --release latest --check
                                                               compare only, write nothing
+
+SPECS names the presets as the release in the data file has them, so that release and
+newer ones work. An older release may name them differently: the run then stops and
+says which. For old weights, take the data file from git history.
 
 Each run prints what changed against the data file. REVISION goes up by one
 when a weight changed, and only then. Sources are downloaded into .cache/
@@ -313,7 +317,7 @@ def num(v):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", help="latest, or a tag; default: the data file's")
+    ap.add_argument("--release", help="latest, or a tag no older than the data file's; default: the data file's")
     ap.add_argument("--check", action="store_true", help="compare only, write nothing")
     a = ap.parse_args()
     global KEEP_DOWNLOADS
