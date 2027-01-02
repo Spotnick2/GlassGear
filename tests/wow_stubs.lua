@@ -6,6 +6,8 @@
 --     local H = dofile("tests/harness.lua")
 --     WoW.items[19019] = { name = "...", equipLoc = "INVTYPE_WEAPON", ... }
 --     WoW.loadAddon()                    -- TOC order, ADDON_LOADED, PLAYER_LOGIN
+--                                        -- without the shipped default weights, which change with
+--                                        -- WoWSims: { defaultWeights = true } loads them
 --
 -- The mechanics are WowTestKit's (tests/kit.lua, at the commit and build
 -- tests/kit.pin names): widgets that record every method called
@@ -527,7 +529,8 @@ function WoW.loadAddon(opts)
     local toc = assert(io.open("GlassGear.toc", "rb")):read("*a"):gsub("\r\n", "\n")
     for line in (toc .. "\n"):gmatch("([^\n]*)\n") do
         local file = line:match("^%s*([^#%s].-)%s*$")
-        if file and not file:match("^Libs\\") then
+        local left = file == "Data\\DefaultWeights.lua" and not opts.defaultWeights
+        if file and not left and not file:match("^Libs\\") then
             dofile((file:gsub("\\", "/")))
             if opts.afterFile then opts.afterFile(file) end   -- e.g. a test locale after Core\Locale.lua
         end

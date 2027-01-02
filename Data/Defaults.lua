@@ -8,20 +8,16 @@
 -- A spec without an imported profile scores with its default, while
 -- settings.defaults.enabled is on (Profiles.Effective). Any import replaces
 -- it: nothing is merged, deleted or migrated. Results scored with one carry
--- the limitation DEFAULT_WEIGHTS: the tooltip tags the row "default weights",
--- and protection is soft (a default-based upgrade protects, a default-based
--- "no upgrade" is unchecked, never a reason for clear: Policy.Protection).
+-- the limitation DEFAULT_WEIGHTS: /gg, the profiles window and the comparison
+-- name them (not the tooltip: GG-123, the owner's call), and protection is soft
+-- (a default-based upgrade protects, a default-based "no upgrade" is unchecked,
+-- never a reason for clear: Policy.Protection).
 --
--- SPECS is empty on purpose: the owner's decision (2026-11-01) is to ship
--- measured numbers, not the research draft. The source is the owner's own
--- stat-weight sims on MythicSim (mythicsim.com/wow-forever/sim, run by hand:
--- its terms forbid scripted sims) once GG-103 has confirmed the client's stat
--- units. Filling it in:
---   * one entry per spec key (Data/Classes.lua), Pawn tokens the scorer reads
---     (docs/FORMATS.md), our own numbers rounded, primary stat = 1;
---   * REVISION + 1 (it is the profiles' version: answers built on the old
---     table are never served again after an update);
---   * SOURCE says where they came from (engine build, date), shown in /gg.
+-- The numbers are in Data/DefaultWeights.lua, generated from WoWSims Forever's
+-- preset weights by Tools/gen_default_weights.py, which also raises REVISION
+-- (the profiles' version: answers built on the old table are never served
+-- again after an update) and sets SOURCE, the profile's origin. A spec without
+-- an entry keeps "no weights".
 ------------------------------------------------------------
 
 local GG = GlassGear
@@ -29,7 +25,7 @@ local Defaults = {}
 GG.Data.Defaults = Defaults
 
 Defaults.REVISION = 0
-Defaults.SOURCE = nil       -- e.g. "MythicSim stat weights, engine 043aa9f2, WoW 1.60.1.70707, 2026-11-05"
+Defaults.SOURCE = nil       -- e.g. "WoWSims Forever v1.0.185, wowsims.com/forever"
 
 -- [specKey] = { weights = { Token = number, ... } }
 Defaults.SPECS = {}
