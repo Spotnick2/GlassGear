@@ -15,30 +15,33 @@ hand. This routine is the judgement around the script.
 python -I Tools/gen_default_weights.py --release latest --check
 ```
 
-Read these two lines first. Either one means going on, whatever the weights did:
+Read these lines first, before the weights. Either of the first two means going on, whatever the
+weights did:
 - **"NEW WEIGHTS":** move those specs from `MISSING` to `SPECS`. Update the list of specs without
-  defaults in `README.md` and in `tests/test_defaults.lua`.
+  defaults in `README.md` and in `tests/test_defaults.lua`. For a Mage or Warlock spec, also remove it
+  from `Tools/default_weights_sim.json` and from `Tools/sim_default_weights.py`.
 - **"CONVERSION CODE CHANGED":** read that file's diff between the two commits. The script copies what
   WoWSims' Pawn exporter does, so a change to the units, the average hit or the attack power there
   has to be made here too. Most diffs in those files touch none of it.
+- **"measured with" an older release** (Mage and Warlock, which WoWSims publishes no weights for): the
+  comparison used the saved measurements, so "no weight changed" says nothing about these specs yet.
+  Look at what changed since that release in `sim/mage`, `sim/warlock`, `sim/core`, `sim/common` and
+  their `ui/specs` folders. If it touches their damage, talents, rotations or gear sets, measure
+  again:
 
-Then the weights:
+  ```
+  python -I Tools/sim_default_weights.py --release <release>
+  ```
+
+  It runs WoWSims' own `wowsimcli.exe` on this PC, saves `Tools/default_weights_sim.json`, and warns when
+  the mage settings it copies have changed. Then run the comparison again. If you end up stopping below,
+  restore the file (`git checkout Tools/default_weights_sim.json`).
+
+Only then the weights:
 - **"no weight changed":** say so and stop. A newer release alone isn't a reason for a PR.
 - **Only small changes** (every weight within about 5 %): report them and stop, unless a Glass Gear
   release is being prepared. WoWSims releases several times a day, and a PR for each isn't worth a review.
 - **Anything else:** go on.
-
-Mage and Warlock are measured, not published. When the script says they were **"measured with"** an older
-release, look at what changed there since (`sim/mage`, `sim/warlock`, their `ui/specs` folders). If it
-touches damage, talents or gear sets, measure again, then compare as above:
-
-```
-python -I Tools/sim_default_weights.py --release <release>
-```
-
-It runs WoWSims' own `wowsimcli.exe` on this PC, and warns when the mage settings it copies have changed.
-Once WoWSims publishes weights for one of these specs, take those: add it to `SPECS`, and remove it
-from `Tools/default_weights_sim.json` and from the script.
 
 ## 2. Judge the changes
 
@@ -79,8 +82,8 @@ It stops rather than guess. Fix the cause in the script, never around it:
 2. `python -I Tools/gen_default_weights.py --release <the release you compared>`. It raises
    `REVISION` itself.
 3. `pwsh tests/run.ps1`. `tests/test_defaults.lua` checks the units, tokens and spec keys.
-4. Commit the data file (and the script if it changed), then open a PR with the script's list of
-   changes and what step 2 found. The owner reviews and merges.
+4. Commit the data file, `Tools/default_weights_sim.json` when it changed (the data file is generated
+   from it: without it, the next run brings the old weights back), and the scripts if they changed.
+   Open a PR with the script's list of changes and what step 2 found. The owner reviews and merges.
 
-Only published weights come this way. A player's own sim goes through `/gg import`, and replaces the
-default.
+A player's own sim doesn't come this way: it goes through `/gg import`, and replaces the default.

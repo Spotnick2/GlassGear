@@ -73,6 +73,10 @@ prot.missing[1] = "changed"
 eq(D.For("PALADIN.PROTECTION").missing[1], "HitRating", "...and a caller can't change the table")
 eq(#fury.missing, 0, "Fury: nothing missing")
 
+-- A measured spec names the release it was measured with, a published one the table's.
+check(D.For("MAGE.FROST").origin:find("^Measured with the WoWSims Forever v[%d.]+ sim") ~= nil, "Frost: its own origin")
+eq(fury.origin, D.SOURCE, "Fury: the table's source")
+
 -- The rest uses its own tables. First an empty one.
 D.SPECS, D.REVISION, D.SOURCE = {}, 0, nil
 api._Invalidate("test")

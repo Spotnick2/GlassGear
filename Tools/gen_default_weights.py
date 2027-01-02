@@ -384,13 +384,13 @@ def main():
         if "makePresetEpWeights(" in source(commit, f"ui/specs/{folder}/presets.ts"):
             print(f"  NEW WEIGHTS: {folder} now publishes some: add its specs to SPECS")
 
-    missing = {key: ["HitRating"] for key in PAST_HIT_CAP}
+    missing, measured_with = {key: ["HitRating"] for key in PAST_HIT_CAP}, {}
     origin = {key: f"{folder} {name}" for key, (folder, name, _) in SPECS.items()}
     for key, measured in (read_sim() or {}).items():
         if key in SPECS:
             sys.exit(f"{key} is in SPECS and in {os.path.basename(SIM)}: remove it from one")
         specs[key], missing[key] = measured["weights"], SIM_MISSING
-        origin[key] = f"measured with the {measured['release']} sim"
+        measured_with[key], origin[key] = measured["release"], "sim_default_weights.py"
         if measured["release"] != release:
             print(f"  {key}: measured with {measured['release']}: Tools/sim_default_weights.py measures it again")
 
@@ -428,6 +428,8 @@ def main():
         body = ", ".join(f"{token} = {num(v)}" for token, v in sorted(specs[key].items()))
         gaps = ", ".join(f'"{token}"' for token in missing.get(key, []))
         gaps = f", missing = {{ {gaps} }}" if gaps else ""
+        if key not in SPECS:        # its own release, which can be older than SOURCE's
+            gaps += f', source = "Measured with the WoWSims Forever {measured_with[key]} sim, wowsims.com/forever"'
         lines.append(f'    ["{key}"] = {{ weights = {{ {body} }}{gaps} }}, -- {origin[key]}')
     lines += ["}", ""]
     with open(OUT, "w", encoding="utf-8", newline="\r\n") as f:
