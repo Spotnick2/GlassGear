@@ -27,7 +27,8 @@ weights did:
   comparison used the saved measurements, so "no weight changed" says nothing about these specs yet.
   Look at what changed since that release in `sim/mage`, `sim/warlock`, `sim/core`, `sim/common` and
   their `ui/specs` folders. If it touches their damage, talents, rotations or gear sets, measure
-  again:
+  again. First, `git status --short Tools/default_weights_sim.json` must print nothing: a change there
+  is somebody's measurement that isn't committed yet, so ask the owner before going on.
 
   ```
   python -I Tools/sim_default_weights.py --release <release>
@@ -35,7 +36,7 @@ weights did:
 
   It runs WoWSims' own `wowsimcli.exe` on this PC, saves `Tools/default_weights_sim.json`, and warns when
   the mage settings it copies have changed. Then run the comparison again. If you end up stopping below,
-  restore the file (`git checkout Tools/default_weights_sim.json`).
+  drop your own measurement (`git checkout Tools/default_weights_sim.json`).
 
 Only then the weights:
 - **"no weight changed":** say so and stop. A newer release alone isn't a reason for a PR.

@@ -303,6 +303,14 @@ def read_current():
     return head.group(1), head.group(2), int(re.search(r"REVISION = (\d+)", text).group(1)), specs
 
 
+def read_measured():
+    """{spec key: the sim release its weights in the data file were measured with}."""
+    if not os.path.exists(OUT):
+        return {}
+    with open(OUT, encoding="utf-8") as f:
+        return dict(re.findall(r'\["([A-Z_.]+)"\].*source = "Measured with the WoWSims Forever (\S+) sim', f.read()))
+
+
 def read_sim():
     """{spec key: {release, dps, weights}} that sim_default_weights.py measured, or None."""
     if not os.path.exists(SIM):
@@ -398,12 +406,15 @@ def main():
     changed = report(old, specs)
     if not changed:
         print("  no weight changed in the specs we take")
+    remeasured = measured_with != read_measured()
+    if remeasured and not changed:
+        print("  same weights, but measured with another release: the file names it")
     if a.check:
         return
-    if current and not changed:
+    if current and not changed and not remeasured:
         print("data file left as it is")
         return
-    revision = (current[2] if current else 0) + 1
+    revision = (current[2] if current else 0) + (1 if changed else 0)
 
     lines = [
         "------------------------------------------------------------",
