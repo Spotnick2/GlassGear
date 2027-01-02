@@ -28,6 +28,18 @@ Then the weights:
   release is being prepared. WoWSims releases several times a day, and a PR for each isn't worth a review.
 - **Anything else:** go on.
 
+Mage and Warlock are measured, not published. When the script says they were **"measured with"** an older
+release, look at what changed there since (`sim/mage`, `sim/warlock`, their `ui/specs` folders). If it
+touches damage, talents or gear sets, measure again, then compare as above:
+
+```
+python -I Tools/sim_default_weights.py --release <release>
+```
+
+It runs WoWSims' own `wowsimcli.exe` on this PC, and warns when the mage settings it copies have changed.
+Once WoWSims publishes weights for one of these specs, take those: add it to `SPECS`, and remove it
+from `Tools/default_weights_sim.json` and from the script.
+
 ## 2. Judge the changes
 
 For each spec with a weight that moved by more than about 25 %, appeared, or went away, find out why

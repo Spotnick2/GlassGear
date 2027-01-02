@@ -3,8 +3,9 @@
 Source: https://github.com/wowsims/forever (MIT, Copyright (c) 2022 wowsims
 team). Each spec's presets there publish EP weights ("makePresetEpWeights"),
 mostly measured with the sim itself. SPECS below says which preset each of our
-spec keys takes. A spec WoWSims publishes no weights for isn't written, and
-keeps "no weights".
+spec keys takes. Mage and Warlock have none there: their weights are measured with
+the sim by Tools/sim_default_weights.py and read from default_weights_sim.json. A
+spec with neither isn't written, and keeps "no weights".
 
 The conversion is that of WoWSims' own "Pawn EP" exporter
 (ui/features/import-export/exporters/pawn_ep.ts), so a default scores as the
@@ -61,6 +62,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 OUT = os.path.join(REPO, "Data", "DefaultWeights.lua")
+SIM = os.path.join(HERE, "default_weights_sim.json")
 RAW = "https://raw.githubusercontent.com/wowsims/forever/{}/{}"
 API = "https://api.github.com/repos/wowsims/forever/{}"
 MECHANICS = "ui/sim/constants/mechanics.ts"
@@ -101,6 +103,9 @@ SPECS = {
 # Specs whose every preset was measured past the melee hit cap (the comment above
 # the preset says so). Hit is worth far more below it, and nobody measured that.
 PAST_HIT_CAP = {"PALADIN.PROTECTION"}
+
+# What sim_default_weights.py couldn't measure well: its specs list it as missing.
+SIM_MISSING = ["SpellPenetration"]
 
 # Our specs without weights there, and the folder to watch for them.
 MISSING = {
@@ -167,8 +172,8 @@ KEEP_DOWNLOADS = True      # --check turns it off: it writes nothing at all
 
 
 @functools.lru_cache(maxsize=None)
-def source(commit, path, optional=False):
-    """A file of the WoWSims repo at a commit, without its comments. Missing: None if optional, else a stop."""
+def download(commit, path, optional=False):
+    """A file of the WoWSims repo at a commit. Missing: None if optional, else a stop."""
     cache = os.path.join(REPO, ".cache")
     local = os.path.join(cache, f"wowsims-forever-{commit[:12]}-{path.replace('/', '_')}")
     if os.path.exists(local):
@@ -187,7 +192,14 @@ def source(commit, path, optional=False):
             os.makedirs(cache, exist_ok=True)
             with open(local, "wb") as f:
                 f.write(data)
-    text = data.decode("utf-8").replace("\r\n", "\n")
+    return data.decode("utf-8").replace("\r\n", "\n")
+
+
+def source(commit, path, optional=False):
+    """download(), without the comments of a TypeScript file."""
+    text = download(commit, path, optional)
+    if text is None:
+        return None
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     return re.sub(r"(?m)(^|\s)//.*$", r"\1", text)
 
@@ -291,6 +303,25 @@ def read_current():
     return head.group(1), head.group(2), int(re.search(r"REVISION = (\d+)", text).group(1)), specs
 
 
+def read_sim():
+    """{spec key: {release, dps, weights}} that sim_default_weights.py measured, or None."""
+    if not os.path.exists(SIM):
+        return None
+    with open(SIM, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def resolve(release, current):
+    """(release, commit) of --release: latest, a tag, or None for the data file's."""
+    if release:
+        if release == "latest":
+            release = json.loads(get(API.format("releases/latest")))["tag_name"]
+        return release, json.loads(get(API.format(f"commits/{release}")))["sha"]
+    if current:
+        return current[0], current[1]
+    sys.exit("no data file yet: pass --release")
+
+
 def report(old, new):
     """Print what changed; True when anything did."""
     changed = False
@@ -324,15 +355,7 @@ def main():
     KEEP_DOWNLOADS = not a.check
 
     current = read_current()
-    if a.release:
-        release = a.release
-        if release == "latest":
-            release = json.loads(get(API.format("releases/latest")))["tag_name"]
-        commit = json.loads(get(API.format(f"commits/{release}")))["sha"]
-    elif current:
-        release, commit = current[0], current[1]
-    else:
-        sys.exit("no data file yet: pass --release")
+    release, commit = resolve(a.release, current)
 
     mechanics = {name: float(value) for name, value in
                  re.findall(r"export const (\w+) = ([\d.]+);", source(commit, MECHANICS))}
@@ -361,6 +384,16 @@ def main():
         if "makePresetEpWeights(" in source(commit, f"ui/specs/{folder}/presets.ts"):
             print(f"  NEW WEIGHTS: {folder} now publishes some: add its specs to SPECS")
 
+    missing = {key: ["HitRating"] for key in PAST_HIT_CAP}
+    origin = {key: f"{folder} {name}" for key, (folder, name, _) in SPECS.items()}
+    for key, measured in (read_sim() or {}).items():
+        if key in SPECS:
+            sys.exit(f"{key} is in SPECS and in {os.path.basename(SIM)}: remove it from one")
+        specs[key], missing[key] = measured["weights"], SIM_MISSING
+        origin[key] = f"measured with the {measured['release']} sim"
+        if measured["release"] != release:
+            print(f"  {key}: measured with {measured['release']}: Tools/sim_default_weights.py measures it again")
+
     old = current[3] if current else {}
     changed = report(old, specs)
     if not changed:
@@ -381,6 +414,7 @@ def main():
         f"-- stat weights, release {release}, commit {commit}",
         "-- (https://github.com/wowsims/forever, MIT License, Copyright (c) 2022",
         "-- wowsims team). Do not edit by hand: change the generator and re-run it.",
+        "-- Mage and Warlock: measured with its sim (Tools/sim_default_weights.py).",
         "-- Level 60, raid buffs. Hit, crit, haste, expertise, dodge, parry and",
         "-- block per 1 %. A spec missing here has no weights there: \"no weights\".",
         "------------------------------------------------------------",
@@ -392,9 +426,9 @@ def main():
     ]
     for key in sorted(specs):
         body = ", ".join(f"{token} = {num(v)}" for token, v in sorted(specs[key].items()))
-        folder, name, _ = SPECS[key]
-        missing = ', missing = { "HitRating" }' if key in PAST_HIT_CAP else ""
-        lines.append(f'    ["{key}"] = {{ weights = {{ {body} }}{missing} }}, -- {folder} {name}')
+        gaps = ", ".join(f'"{token}"' for token in missing.get(key, []))
+        gaps = f", missing = {{ {gaps} }}" if gaps else ""
+        lines.append(f'    ["{key}"] = {{ weights = {{ {body} }}{gaps} }}, -- {origin[key]}')
     lines += ["}", ""]
     with open(OUT, "w", encoding="utf-8", newline="\r\n") as f:
         f.write("\n".join(lines))

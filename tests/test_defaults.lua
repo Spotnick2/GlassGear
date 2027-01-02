@@ -58,8 +58,8 @@ for _, specs in pairs(GG.Data.Classes.SPECS) do
     for _, s in ipairs(specs) do if not D.SPECS[s.key] then without[#without + 1] = s.key end end
 end
 table.sort(without)
-eq(table.concat(without, " "), "DRUID.RESTORATION MAGE.ARCANE MAGE.FIRE MAGE.FROST PALADIN.HOLY SHAMAN.RESTORATION "
-    .. "WARLOCK.AFFLICTION WARLOCK.DEMONOLOGY WARLOCK.DESTRUCTION", "the specs without defaults (README.md lists them too)")
+eq(table.concat(without, " "), "DRUID.RESTORATION PALADIN.HOLY SHAMAN.RESTORATION",
+    "the specs without defaults (README.md lists them too)")
 -- A dual wielder's weapon says that the off hand isn't scored as such.
 local fury = D.For("WARRIOR.FURY")
 eq(table.concat(GG.Data.Stats.UnscoredTokens(fury, { classID = 2 }), " "), "OffHandDps", "Fury, a weapon: OffHandDps not scored")
