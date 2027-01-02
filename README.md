@@ -56,7 +56,10 @@ the in-game pass is under way, so expect rough edges and please report them.
 3. **Play each spec once** so Glass Gear records what it wears, or give it an equipment set
    (`/gg set PRIEST.HOLY Healing`).
 
-A spec without imported weights shows `no weights`: Glass Gear doesn't ship weights of its own yet.
+A spec without imported weights uses Glass Gear's default weights, which come from the presets of
+[WoWSims Forever](https://wowsims.com/forever) (level 60, raid buffs, its sims are in alpha). Any
+import replaces them, and the settings page turns them off. Mages, warlocks, Holy paladins and
+Restoration druids and shamans have no defaults yet: they show `no weights` until you import some.
 
 ## Commands
 
@@ -128,6 +131,8 @@ and list the file in `GlassGear.toc` right after `Core\Locale.lua`. Keep each pl
 
 - **Tests:** `pwsh tests/run.ps1` (Lua 5.1 at `C:\Program Files (x86)\Lua\5.1`). It runs `luac -p`
   on every file, then every `tests/test_*.lua`.
+- **Default weights:** `python -I Tools/gen_default_weights.py --release latest` regenerates
+  `Data/DefaultWeights.lua` from [WoWSims Forever](https://github.com/wowsims/forever) (MIT).
 - **Deploy:** `pwsh Tools/deploy.ps1`, which copies the TOC's files and LibGlass, at the version
   `.pkgmeta` pins, into `_forever_`. `-SiblingLibs` takes LibGlass from `..\LibGlass` instead.
 - **Public API** for other addons: [docs/API.md](https://github.com/Spotnick2/GlassGear/blob/main/docs/API.md).

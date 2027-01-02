@@ -21,6 +21,7 @@ Data\Classes.lua
 Data\ItemSets.lua
 Data\ItemEffects.lua
 Data\Defaults.lua
+Data\DefaultWeights.lua
 Engine\Score.lua
 Engine\SlotCompare.lua
 Engine\SetBonus.lua

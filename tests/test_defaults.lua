@@ -2,7 +2,8 @@
 -- test_defaults.lua - GG-120: Glass Gear's default weights
 -- (docs/research/default-weights.md, owner decisions 2026-11-01).
 --
---   * the shipped table is empty (measured numbers only): nothing changes;
+--   * the shipped table (Data/DefaultWeights.lua, generated) holds only known
+--     specs and scored tokens, in Glass Gear's units;
 --   * a spec without an import scores with its default, labelled; an import
 --     replaces it; the setting turns them off; never stored or synced;
 --   * the tooltip tags the row "default weights" and says how to do better;
@@ -23,27 +24,73 @@ WoW.items[63] = shoulder("Dim Mantle", { [INT] = 5 })           -- nobody's upgr
 WoW.equipped[3] = 50
 WoW.bags[0] = { [1] = { itemID = 70, isBound = true }, [2] = { itemID = 63, isBound = true } }
 
-local GG = WoW.loadAddon()
+local GG = WoW.loadAddon({ defaultWeights = true })
 local api, D = GG.API, GG.Data.Defaults
 
--- What ships: nothing yet.
-eq(D.Any(), false, "the shipped table is empty: measured numbers only (owner, 2026-11-01)")
-eq(D.REVISION, 0, "...revision 0")
-eq(api.GetCapabilities().features.defaultWeights, false, "...features.defaultWeights false")
+-- What ships (Tools/gen_default_weights.py). The numbers change with WoWSims,
+-- so only what must hold for any of them is checked.
+check(D.Any() and D.REVISION >= 1, "the shipped table has weights, and a revision")
+check(D.SOURCE:find("WoWSims Forever v", 1, true) ~= nil, "...and names its source and release")
+eq(api.GetCapabilities().features.defaultWeights, true, "...features.defaultWeights")
+for key, d in pairs(D.SPECS) do
+    check(GG.Data.Classes.Spec(key) ~= nil, "a known spec: " .. key)
+    for token, v in pairs(d.weights) do
+        local status = GG.Data.Stats.STATUS[token]
+        -- OffHandDps isn't scored: it is there for the "not scored" note on weapons.
+        check(status == "supported" or status == "derived" or token == "OffHandDps",
+            key .. ": a token Glass Gear scores: " .. token)
+        check(type(v) == "number" and (v > 0 or token == "OffHandDps"), key .. ": a positive weight: " .. token)
+    end
+    for _, token in ipairs(d.missing or {}) do
+        eq(GG.Data.Stats.STATUS[token], "supported", key .. ": a missing stat is one Glass Gear scores: " .. token)
+        eq(d.weights[token], nil, key .. ": ...and has no weight: " .. token)
+    end
+    -- Per 1 %, not per rating point: 1 % crit is worth several points of the
+    -- spec's main stat, and a per-point weight never is.
+    local w = d.weights
+    local main = key:find("PROTECTION") and math.min(w.Stamina, w.Strength)
+        or key:find("FERAL_TANK") and w.Strength or w.Healing or w.SpellDamage and not w.Ap and w.SpellDamage or w.Agility
+    check(w.CritRating and w.CritRating > 3 * main, key .. ": crit is per 1 %")
+    if w.Rap then check(w.Ap and w.Ap >= w.Rap, key .. ": ranged attack power counts in Ap") end
+end
+local without = {}
+for _, specs in pairs(GG.Data.Classes.SPECS) do
+    for _, s in ipairs(specs) do if not D.SPECS[s.key] then without[#without + 1] = s.key end end
+end
+table.sort(without)
+eq(table.concat(without, " "), "DRUID.RESTORATION MAGE.ARCANE MAGE.FIRE MAGE.FROST PALADIN.HOLY SHAMAN.RESTORATION "
+    .. "WARLOCK.AFFLICTION WARLOCK.DEMONOLOGY WARLOCK.DESTRUCTION", "the specs without defaults (README.md lists them too)")
+-- A dual wielder's weapon says that the off hand isn't scored as such.
+local fury = D.For("WARRIOR.FURY")
+eq(table.concat(GG.Data.Stats.UnscoredTokens(fury, { classID = 2 }), " "), "OffHandDps", "Fury, a weapon: OffHandDps not scored")
+eq(#GG.Data.Stats.UnscoredTokens(fury, { classID = 4 }), 0, "...and no note on armor")
+
+-- WoWSims measured Protection Paladin's hit only past the hit cap: no weight, and hit gear says so.
+local prot = D.For("PALADIN.PROTECTION")
+eq(prot.weights.HitRating, nil, "Protection Paladin: no hit weight")
+eq(table.concat(prot.missing, " "), "HitRating", "...hit is listed as missing")
+prot.missing[1] = "changed"
+eq(D.For("PALADIN.PROTECTION").missing[1], "HitRating", "...and a caller can't change the table")
+eq(#fury.missing, 0, "Fury: nothing missing")
+
+-- The rest uses its own tables. First an empty one.
+D.SPECS, D.REVISION, D.SOURCE = {}, 0, nil
+api._Invalidate("test")
+eq(api.GetCapabilities().features.defaultWeights, false, "an empty table: no features.defaultWeights")
 SlashCmdList.GLASSGEAR("spec 1 PRIEST.SHADOW")
 SlashCmdList.GLASSGEAR('import PRIEST.SHADOW ( Pawn: v1: "Shadow": Class=Priest, Intellect=1, SpellDamage=1 )')
 WoW.flush()
 local function row(ref, spec)
     for _, r in ipairs(api.Evaluate({ item = ref, scope = "own" }).results) do if r.spec == spec then return r end end
 end
-eq(row({ bag = 0, slot = 1 }, "PRIEST.HOLY").reasons[1], "NO_WEIGHTS", "no defaults shipped: Holy has no weights")
+eq(row({ bag = 0, slot = 1 }, "PRIEST.HOLY").reasons[1], "NO_WEIGHTS", "no default for it: Holy has no weights")
 
--- A table as the owner's sims will fill it.
+-- A filled table.
 D.SPECS = {
     ["PRIEST.HOLY"] = { weights = { Healing = 1, Intellect = 0.6, Spirit = 0.7 } },
     ["PRIEST.DISCIPLINE"] = { weights = { Healing = 0.1, Intellect = 0.5 } },
 }
-D.REVISION, D.SOURCE = 1, "MythicSim stat weights (test)"
+D.REVISION, D.SOURCE = 1, "test weights"
 api._Invalidate("test")
 eq(api.GetCapabilities().features.defaultWeights, true, "a filled table: features.defaultWeights")
 
