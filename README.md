@@ -58,8 +58,9 @@ the in-game pass is under way, so expect rough edges and please report them.
 
 A spec without imported weights uses Glass Gear's default weights, which come from the presets of
 [WoWSims Forever](https://wowsims.com/forever) (level 60, raid buffs, its sims are in alpha). Any
-import replaces them, and the settings page turns them off. Mages, warlocks, Holy paladins and
-Restoration druids and shamans have no defaults yet: they show `no weights` until you import some.
+import replaces them, and the settings page turns them off. WoWSims publishes none for mages and
+warlocks, so theirs were measured with its sim. Holy paladins and Restoration druids and shamans have
+no defaults yet: they show `no weights` until you import some.
 
 ## Commands
 
@@ -133,6 +134,7 @@ and list the file in `GlassGear.toc` right after `Core\Locale.lua`. Keep each pl
   on every file, then every `tests/test_*.lua`.
 - **Default weights:** `python -I Tools/gen_default_weights.py --release latest` regenerates
   `Data/DefaultWeights.lua` from [WoWSims Forever](https://github.com/wowsims/forever) (MIT).
+  `Tools/sim_default_weights.py` first measures mage and warlock again, with WoWSims' own sim.
 - **Deploy:** `pwsh Tools/deploy.ps1`, which copies the TOC's files and LibGlass, at the version
   `.pkgmeta` pins, into `_forever_`. `-SiblingLibs` takes LibGlass from `..\LibGlass` instead.
 - **Public API** for other addons: [docs/API.md](https://github.com/Spotnick2/GlassGear/blob/main/docs/API.md).

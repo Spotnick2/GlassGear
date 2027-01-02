@@ -58,8 +58,8 @@ for _, specs in pairs(GG.Data.Classes.SPECS) do
     for _, s in ipairs(specs) do if not D.SPECS[s.key] then without[#without + 1] = s.key end end
 end
 table.sort(without)
-eq(table.concat(without, " "), "DRUID.RESTORATION MAGE.ARCANE MAGE.FIRE MAGE.FROST PALADIN.HOLY SHAMAN.RESTORATION "
-    .. "WARLOCK.AFFLICTION WARLOCK.DEMONOLOGY WARLOCK.DESTRUCTION", "the specs without defaults (README.md lists them too)")
+eq(table.concat(without, " "), "DRUID.RESTORATION PALADIN.HOLY SHAMAN.RESTORATION",
+    "the specs without defaults (README.md lists them too)")
 -- A dual wielder's weapon says that the off hand isn't scored as such.
 local fury = D.For("WARRIOR.FURY")
 eq(table.concat(GG.Data.Stats.UnscoredTokens(fury, { classID = 2 }), " "), "OffHandDps", "Fury, a weapon: OffHandDps not scored")
@@ -72,6 +72,10 @@ eq(table.concat(prot.missing, " "), "HitRating", "...hit is listed as missing")
 prot.missing[1] = "changed"
 eq(D.For("PALADIN.PROTECTION").missing[1], "HitRating", "...and a caller can't change the table")
 eq(#fury.missing, 0, "Fury: nothing missing")
+
+-- A measured spec names the release it was measured with, a published one the table's.
+check(D.For("MAGE.FROST").origin:find("^Measured with the WoWSims Forever v[%d.]+ sim") ~= nil, "Frost: its own origin")
+eq(fury.origin, D.SOURCE, "Fury: the table's source")
 
 -- The rest uses its own tables. First an empty one.
 D.SPECS, D.REVISION, D.SOURCE = {}, 0, nil

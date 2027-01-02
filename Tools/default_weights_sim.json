@@ -1,0 +1,88 @@
+{
+ "MAGE.ARCANE": {
+  "dps": 891,
+  "release": "v1.0.186",
+  "weights": {
+   "ArcaneSpellDamage": 0.89,
+   "CritRating": 9.54,
+   "FireSpellDamage": 0.11,
+   "HasteRating": 11.72,
+   "HitRating": 16.62,
+   "Intellect": 1.05,
+   "Mp5": 0.32,
+   "SpellDamage": 1.0,
+   "Spirit": 0.25
+  }
+ },
+ "MAGE.FIRE": {
+  "dps": 993,
+  "release": "v1.0.186",
+  "weights": {
+   "ArcaneSpellDamage": 0.12,
+   "CritRating": 12.3,
+   "FireSpellDamage": 0.88,
+   "HasteRating": 10.66,
+   "HitRating": 17.4,
+   "Intellect": 0.38,
+   "Mp5": 0.08,
+   "SpellDamage": 1.0,
+   "Spirit": 0.04
+  }
+ },
+ "MAGE.FROST": {
+  "dps": 937,
+  "release": "v1.0.186",
+  "weights": {
+   "CritRating": 9.8,
+   "FrostSpellDamage": 1.0,
+   "HasteRating": 19.34,
+   "HitRating": 13.67,
+   "Intellect": 0.19,
+   "SpellDamage": 1.0
+  }
+ },
+ "WARLOCK.AFFLICTION": {
+  "dps": 958,
+  "release": "v1.0.186",
+  "weights": {
+   "CritRating": 10.61,
+   "HasteRating": 4.26,
+   "HitRating": 7.3,
+   "Intellect": 0.37,
+   "Mp5": 0.32,
+   "ShadowSpellDamage": 1.0,
+   "SpellDamage": 1.0,
+   "Spirit": 0.04
+  }
+ },
+ "WARLOCK.DEMONOLOGY": {
+  "dps": 920,
+  "release": "v1.0.186",
+  "weights": {
+   "CritRating": 8.51,
+   "FireSpellDamage": 0.75,
+   "HasteRating": 7.19,
+   "HitRating": 12.59,
+   "Intellect": 0.32,
+   "Mp5": 0.29,
+   "ShadowSpellDamage": 0.25,
+   "SpellDamage": 1.0,
+   "Spirit": 0.07
+  }
+ },
+ "WARLOCK.DESTRUCTION": {
+  "dps": 908,
+  "release": "v1.0.186",
+  "weights": {
+   "CritRating": 10.0,
+   "FireSpellDamage": 0.65,
+   "HasteRating": 8.06,
+   "HitRating": 12.32,
+   "Intellect": 0.35,
+   "Mp5": 0.31,
+   "ShadowSpellDamage": 0.35,
+   "SpellDamage": 1.0,
+   "Spirit": 0.12
+  }
+ }
+}
