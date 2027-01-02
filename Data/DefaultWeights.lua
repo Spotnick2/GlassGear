@@ -11,7 +11,7 @@
 ------------------------------------------------------------
 
 local Defaults = GlassGear.Data.Defaults
-Defaults.REVISION = 1
+Defaults.REVISION = 2
 Defaults.SOURCE = "WoWSims Forever v1.0.185, wowsims.com/forever"
 Defaults.SPECS = {
     ["DRUID.BALANCE"] = { weights = { ArcaneSpellDamage = 0.62, CritRating = 10.08, HasteRating = 10, HitRating = 11.5, Intellect = 0.23, Mp5 = 0.08, NatureSpellDamage = 0.38, SpellDamage = 1, Spirit = 0.02 } }, -- druid/balance DefaultEpWeights
@@ -20,7 +20,7 @@ Defaults.SPECS = {
     ["HUNTER.BEAST_MASTERY"] = { weights = { Agility = 1, Ap = 0.34, CritRating = 12.18, HasteRating = 8.4, HitRating = 13.2, Intellect = 0.81, Mp5 = 0.66, RangedDps = 3.323, Rap = 0.34, Spirit = 0.21 } }, -- hunter/dps TurretEpWeights
     ["HUNTER.MARKSMANSHIP"] = { weights = { Agility = 1, Ap = 0.34, CritRating = 12.18, HasteRating = 8.4, HitRating = 13.2, Intellect = 0.81, Mp5 = 0.66, RangedDps = 3.323, Rap = 0.34, Spirit = 0.21 } }, -- hunter/dps TurretEpWeights
     ["HUNTER.SURVIVAL"] = { weights = { Agility = 1, Ap = 0.34, CritRating = 12.18, HasteRating = 6.8, HitRating = 13.2, Intellect = 0.81, Mp5 = 0.66, RangedDps = 3.323, Rap = 0.34, Spirit = 0.21 } }, -- hunter/dps TurretNoPetEpWeights
-    ["PALADIN.PROTECTION"] = { weights = { Agility = 13.799, Ap = 0.455, Armor = 0.998, BlockRating = 28.865, BlockValue = 11.271, CritRating = 43.05, DefenseRating = 30.344, DodgeRating = 186.984, ExpertiseRating = 147.77, HasteRating = 40.22, HitRating = 17.18, HolySpellDamage = 4.245, MeleeDps = 5.845, ParryRating = 193.455, SpellDamage = 4.245, Stamina = 0.335, Strength = 1.411 } }, -- paladin/protection BalancedPreBisEpWeights
+    ["PALADIN.PROTECTION"] = { weights = { Agility = 13.799, Ap = 0.455, Armor = 0.998, BlockRating = 28.865, BlockValue = 11.271, CritRating = 43.05, DefenseRating = 30.344, DodgeRating = 186.984, ExpertiseRating = 147.77, HasteRating = 40.22, HolySpellDamage = 4.245, MeleeDps = 5.845, ParryRating = 193.455, SpellDamage = 4.245, Stamina = 0.335, Strength = 1.411 }, missing = { "HitRating" } }, -- paladin/protection BalancedPreBisEpWeights
     ["PALADIN.RETRIBUTION"] = { weights = { Agility = 1.79, Ap = 1, CritRating = 34.412, ExpertiseRating = 53.41, HasteRating = 20.67, HitRating = 67.26, HolySpellDamage = 1.46, Intellect = 1.11, MeleeDps = 14.25, Mp5 = 0.03, SpellDamage = 1.46, SpellPenetration = 0.17, Strength = 2.4 } }, -- paladin/retribution UnsealedWrathEpWeights
     ["PRIEST.DISCIPLINE"] = { weights = { CritRating = 6.72, HasteRating = 1, Healing = 1, Intellect = 0.2, Mp5 = 0.19, Spirit = 0.1 } }, -- priest/healer DiscRaidHealingEpWeights
     ["PRIEST.HOLY"] = { weights = { CritRating = 3.22, HasteRating = 4.8, Healing = 1, Intellect = 0.3, Mp5 = 0.6, Spirit = 0.25 } }, -- priest/healer HolyRaidHealingEpWeights

@@ -27,7 +27,9 @@ GG.Data.Defaults = Defaults
 Defaults.REVISION = 0
 Defaults.SOURCE = nil       -- e.g. "WoWSims Forever v1.0.185, wowsims.com/forever"
 
--- [specKey] = { weights = { Token = number, ... } }
+-- [specKey] = { weights = { Token = number, ... }, missing = { Token, ... } | nil }
+-- missing: a stat that matters to the spec but has no usable weight. An item
+-- with it says "Not scored" (WEIGHT_MISSING).
 Defaults.SPECS = {}
 
 function Defaults.Any() return next(Defaults.SPECS) ~= nil end
@@ -37,10 +39,12 @@ function Defaults.For(specKey)
     if type(d) ~= "table" or type(d.weights) ~= "table" then return nil end
     local weights = {}
     for token, v in pairs(d.weights) do weights[token] = v end
+    local missing = {}
+    for i, token in ipairs(d.missing or {}) do missing[i] = token end
     return { id = "default:" .. specKey, version = "defaults-" .. Defaults.REVISION, specKey = specKey,
         name = GG.L["Glass Gear default weights"], origin = Defaults.SOURCE or GG.L["Glass Gear default weights"],
         source = "default", updatedAt = nil,
-        weights = weights, ignored = {}, ignoredTokens = {}, missing = {}, armor = nil }
+        weights = weights, ignored = {}, ignoredTokens = {}, missing = missing, armor = nil }
 end
 
 return Defaults

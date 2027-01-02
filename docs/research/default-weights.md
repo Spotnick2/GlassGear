@@ -11,7 +11,8 @@
   `Tools/gen_default_weights.py` into `Data/DefaultWeights.lua`, in place of the draft table and of
   hand-run MythicSim sims. Refresh them with the `update-default-weights` skill. Still without any:
   Mage and Warlock (a sim, no published weights), Holy Paladin, Restoration Druid and Shaman (no sim).
-  Discipline and Holy are WoWSims' estimates, not measured. The rest of this page stands: the
+  Discipline and Holy are WoWSims' estimates, not measured. Protection Paladin has no hit weight:
+  WoWSims measured it only past the hit cap, so hit gear says "Not scored: HitRating". The rest of this page stands: the
   labels, soft protection, and no Pawn numbers
 - Not legal advice. Every licence reading here is the conservative one.
 

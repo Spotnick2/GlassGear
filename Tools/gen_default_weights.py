@@ -24,7 +24,9 @@ Unlike the exporter:
   carry the note, as with an import: Glass Gear scores an off-hand weapon at the
   main hand's weight, two to five times too high for a dual wielder;
 - another negative weight is left out: it is a penalty of the measured build
-  (Shadow's haste), not one to hand to every character of the spec.
+  (Shadow's haste), not one to hand to every character of the spec;
+- a hit weight measured past the hit cap (PAST_HIT_CAP) is left out and listed
+  as missing, so an item with hit says "Not scored: HitRating".
 
 Spell penetration is kept as published. It is worth less than its weight in
 small amounts (in the sim, no bonus damage for the first points against a
@@ -38,10 +40,11 @@ Usage:
 
 Each run prints what changed against the data file. REVISION goes up by one
 when a weight changed, and only then. Sources are downloaded into .cache/
-(gitignored), once per commit. The routine is .claude/skills/update-default-weights.
+(gitignored), once per commit; --check reads that cache but never writes it. The routine is .claude/skills/update-default-weights.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -88,6 +91,10 @@ SPECS = {
     # almost nothing. This one is below it, and is WoWSims' own default.
     "WARRIOR.PROTECTION": ("warrior/protection", "BiSBalancedEpWeights", None),
 }
+
+# Specs whose every preset was measured past the melee hit cap (the comment above
+# the preset says so). Hit is worth far more below it, and nobody measured that.
+PAST_HIT_CAP = {"PALADIN.PROTECTION"}
 
 # Our specs without weights there, and the folder to watch for them.
 MISSING = {
@@ -149,12 +156,18 @@ def get(url):
         return r.read()
 
 
+KEEP_DOWNLOADS = True      # --check turns it off: it writes nothing at all
+
+
+@functools.lru_cache(maxsize=None)
 def source(commit, path, optional=False):
     """A file of the WoWSims repo at a commit, without its comments. Missing: None if optional, else a stop."""
     cache = os.path.join(REPO, ".cache")
-    os.makedirs(cache, exist_ok=True)
     local = os.path.join(cache, f"wowsims-forever-{commit[:12]}-{path.replace('/', '_')}")
-    if not os.path.exists(local):
+    if os.path.exists(local):
+        with open(local, "rb") as f:
+            data = f.read()
+    else:
         try:
             data = get(RAW.format(commit, path))
         except urllib.error.HTTPError as e:
@@ -163,10 +176,11 @@ def source(commit, path, optional=False):
             if optional:
                 return None
             sys.exit(f"{path} is gone at commit {commit[:12]}: find where it moved")
-        with open(local, "wb") as f:
-            f.write(data)
-    with open(local, encoding="utf-8") as f:
-        text = f.read()
+        if KEEP_DOWNLOADS:
+            os.makedirs(cache, exist_ok=True)
+            with open(local, "wb") as f:
+                f.write(data)
+    text = data.decode("utf-8").replace("\r\n", "\n")
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     return re.sub(r"(?m)(^|\s)//.*$", r"\1", text)
 
@@ -232,6 +246,8 @@ def convert(key, raw, ratings):
             sys.exit(f"{key}: {stat} is in neither TOKEN nor DROPPED")
     if out.get("OffHandDps"):
         out["OffHandDps"] -= out.get("MeleeDps", 0)      # as the exporter: on top of MeleeDps
+    if key in PAST_HIT_CAP:
+        out.pop("HitRating", None)
     out = {token: round(value, 3) for token, value in out.items()}
     for token in sorted(token for token, value in out.items() if value < 0 and token != "OffHandDps"):
         print(f"  {key}: {token} {out[token]} left out (negative)")
@@ -255,7 +271,7 @@ def read_current():
         text = f.read()
     head = re.search(r"release (\S+), commit (\w+)", text)
     specs = {key: {token: float(v) for token, v in re.findall(r"(\w+) = (-?[\d.]+)", body)}
-             for key, body in re.findall(r'\["([A-Z_.]+)"\] = \{ weights = \{(.*?)\} \}', text)}
+             for key, body in re.findall(r'\["([A-Z_.]+)"\] = \{ weights = \{(.*?)\}', text)}
     return head.group(1), head.group(2), int(re.search(r"REVISION = (\d+)", text).group(1)), specs
 
 
@@ -288,6 +304,8 @@ def main():
     ap.add_argument("--release", help="latest, or a tag; default: the data file's")
     ap.add_argument("--check", action="store_true", help="compare only, write nothing")
     a = ap.parse_args()
+    global KEEP_DOWNLOADS
+    KEEP_DOWNLOADS = not a.check
 
     current = read_current()
     if a.release:
@@ -359,7 +377,8 @@ def main():
     for key in sorted(specs):
         body = ", ".join(f"{token} = {num(v)}" for token, v in sorted(specs[key].items()))
         folder, name, _ = SPECS[key]
-        lines.append(f'    ["{key}"] = {{ weights = {{ {body} }} }}, -- {folder} {name}')
+        missing = ', missing = { "HitRating" }' if key in PAST_HIT_CAP else ""
+        lines.append(f'    ["{key}"] = {{ weights = {{ {body} }}{missing} }}, -- {folder} {name}')
     lines += ["}", ""]
     with open(OUT, "w", encoding="utf-8", newline="\r\n") as f:
         f.write("\n".join(lines))

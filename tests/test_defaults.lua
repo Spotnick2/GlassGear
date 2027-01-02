@@ -41,6 +41,10 @@ for key, d in pairs(D.SPECS) do
             key .. ": a token Glass Gear scores: " .. token)
         check(type(v) == "number" and (v > 0 or token == "OffHandDps"), key .. ": a positive weight: " .. token)
     end
+    for _, token in ipairs(d.missing or {}) do
+        eq(GG.Data.Stats.STATUS[token], "supported", key .. ": a missing stat is one Glass Gear scores: " .. token)
+        eq(d.weights[token], nil, key .. ": ...and has no weight: " .. token)
+    end
     -- Per 1 %, not per rating point: 1 % crit is worth several points of the
     -- spec's main stat, and a per-point weight never is.
     local w = d.weights
@@ -60,6 +64,14 @@ eq(table.concat(without, " "), "DRUID.RESTORATION MAGE.ARCANE MAGE.FIRE MAGE.FRO
 local fury = D.For("WARRIOR.FURY")
 eq(table.concat(GG.Data.Stats.UnscoredTokens(fury, { classID = 2 }), " "), "OffHandDps", "Fury, a weapon: OffHandDps not scored")
 eq(#GG.Data.Stats.UnscoredTokens(fury, { classID = 4 }), 0, "...and no note on armor")
+
+-- WoWSims measured Protection Paladin's hit only past the hit cap: no weight, and hit gear says so.
+local prot = D.For("PALADIN.PROTECTION")
+eq(prot.weights.HitRating, nil, "Protection Paladin: no hit weight")
+eq(table.concat(prot.missing, " "), "HitRating", "...hit is listed as missing")
+prot.missing[1] = "changed"
+eq(D.For("PALADIN.PROTECTION").missing[1], "HitRating", "...and a caller can't change the table")
+eq(#fury.missing, 0, "Fury: nothing missing")
 
 -- The rest uses its own tables. First an empty one.
 D.SPECS, D.REVISION, D.SOURCE = {}, 0, nil

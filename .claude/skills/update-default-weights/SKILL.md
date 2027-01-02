@@ -41,6 +41,9 @@ gh api "repos/wowsims/forever/commits?path=ui/specs/<folder>/presets.ts&per_page
 What to look for:
 - **A new basis:** another gear set or rotation. Fine, but the PR names it. A set that is now past the
   hit cap is not: hit drops to almost nothing for everyone still below it. Look for another preset.
+  With none, add the spec to `PAST_HIT_CAP`: its hit weight is left out and hit gear says "Not scored".
+- **The specs in `PAST_HIT_CAP`:** read the comment above their presets. Take a spec out once its hit
+  is measured below the cap.
 - **A change of scale:** every weight of a spec times the same factor changes no verdict.
 - **A likely mistake:** a main stat at 0, or one weight ten times off alone. Don't take it: leave
   the whole update, and tell the owner.
