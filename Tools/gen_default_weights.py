@@ -25,6 +25,8 @@ Unlike the exporter:
   main hand's weight, two to five times too high for a dual wielder;
 - another negative weight is left out: it is a penalty of the measured build
   (Shadow's haste), not one to hand to every character of the spec;
+- resistances are left out (RESISTANCES): their weight is that of the one boss the
+  preset was measured on (the bears' fire resistance, on Umbrinoth);
 - a hit weight measured past the hit cap (PAST_HIT_CAP) is left out and listed
   as missing, so an item with hit says "Not scored: HitRating".
 
@@ -34,9 +36,13 @@ target without resistance).
 
 Usage:
     python -I Tools/gen_default_weights.py                    the release the data file names
-    python -I Tools/gen_default_weights.py --release latest   the newest release (or vX.Y.Z)
+    python -I Tools/gen_default_weights.py --release latest   the newest release (or vX.Y.Z, no older than the file's)
     python -I Tools/gen_default_weights.py --release latest --check
                                                               compare only, write nothing
+
+SPECS names the presets as the release in the data file has them, so that release and
+newer ones work. An older release may name them differently: the run then stops and
+says which. For old weights, take the data file from git history.
 
 Each run prints what changed against the data file. REVISION goes up by one
 when a weight changed, and only then. Sources are downloaded into .cache/
@@ -70,7 +76,7 @@ CONVERSION = ["ui/features/import-export/exporters/pawn_ep.ts",
 SPECS = {
     "DRUID.BALANCE": ("druid/balance", "DefaultEpWeights", None),
     "DRUID.FERAL_CAT": ("druid/feralcat", "DefaultEpWeights", ("CatEp", "../feral_ep", "druid/feral_ep.ts")),
-    "DRUID.FERAL_TANK": ("druid/feralbear", "DefaultEpWeights", ("BearEp", "./ep", "druid/feralbear/ep.ts")),
+    "DRUID.FERAL_TANK": ("druid/feralbear", "DefensiveEpWeights", ("DefensiveEp", "./ep", "druid/feralbear/ep.ts")),
     "HUNTER.BEAST_MASTERY": ("hunter/dps", "TurretEpWeights", None),
     "HUNTER.MARKSMANSHIP": ("hunter/dps", "TurretEpWeights", None),
     "HUNTER.SURVIVAL": ("hunter/dps", "TurretNoPetEpWeights", None),
@@ -118,12 +124,13 @@ TOKEN = {
     "StatDefenseRating": "DefenseRating", "StatDodgeRating": "DodgeRating",
     "StatParryRating": "ParryRating", "StatBlockRating": "BlockRating", "StatBlockValue": "BlockValue",
     "StatArmor": "Armor",
-    "StatArcaneResistance": "ArcaneResist", "StatFireResistance": "FireResist",
-    "StatFrostResistance": "FrostResist", "StatNatureResistance": "NatureResist",
-    "StatShadowResistance": "ShadowResist",
     "PseudoStatMainHandDps": "MeleeDps", "PseudoStatOffHandDps": "OffHandDps",
     "PseudoStatRangedDps": "RangedDps",
 }
+
+# Left out on purpose, though Glass Gear scores them: see the docstring.
+RESISTANCES = {"StatArcaneResistance", "StatFireResistance", "StatFrostResistance",
+               "StatNatureResistance", "StatShadowResistance"}
 
 # Weights Glass Gear has no scored token for. A stat in neither table stops the run.
 DROPPED = {
@@ -132,7 +139,7 @@ DROPPED = {
     "PseudoStatOffHandAverageHit", "PseudoStatOffHandWeaponSpeed",
     "PseudoStatMainHandWeaponSpeed", "PseudoStatRangedAttacksPerSecond",
     "PseudoStatMainHandWeaponSkill", "PseudoStatFeralCombatSkill",
-    "PseudoStatSchoolHitPercentHoly", "PseudoStatRangedHitPercent",
+    "PseudoStatSchoolHitPercentHoly", "PseudoStatSchoolHitPercentNature", "PseudoStatRangedHitPercent",
 }
 
 # Average hit -> the DPS token it is folded into, and the weapon speed assumed:
@@ -192,14 +199,21 @@ def constants(text):
 
 
 def number(text, mechanics):
-    """A literal, or a literal times a Mechanics constant."""
-    value = 1.0
-    for factor in text.split("*"):
-        factor = factor.strip()
-        if factor.startswith("Mechanics."):
-            value *= mechanics[factor[len("Mechanics."):]]
+    """Literals and mechanics constants, multiplied or divided; anything else stops the run."""
+    value, op = 1.0, "*"
+    for part in re.split(r"([*/])", text):
+        part = part.strip()
+        if part in ("*", "/"):
+            op = part
+            continue
+        name = part[len("Mechanics."):] if part.startswith("Mechanics.") else part
+        if name in mechanics:
+            factor = mechanics[name]
+        elif re.fullmatch(r"-?\d+(?:\.\d+)?", part):
+            factor = float(part)
         else:
-            value *= float(factor)
+            sys.exit(f"can't read this weight, the presets' format changed: {text}")
+        value = value * factor if op == "*" else value / factor
     return value
 
 
@@ -242,6 +256,8 @@ def convert(key, raw, ratings):
             add(token, value * ratings.get(token, 1))
             if token == "Rap":
                 add("Ap", value)
+        elif stat in RESISTANCES:
+            print(f"  {key}: {stat} {value:.3f} left out (resistance)")
         elif stat not in DROPPED:
             sys.exit(f"{key}: {stat} is in neither TOKEN nor DROPPED")
     if out.get("OffHandDps"):
@@ -301,7 +317,7 @@ def num(v):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", help="latest, or a tag; default: the data file's")
+    ap.add_argument("--release", help="latest, or a tag no older than the data file's; default: the data file's")
     ap.add_argument("--check", action="store_true", help="compare only, write nothing")
     a = ap.parse_args()
     global KEEP_DOWNLOADS
